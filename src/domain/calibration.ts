@@ -29,7 +29,7 @@ export function nextStep(observations: CalibrationObservation[], candidateCount:
   return CALIBRATION_STEPS.find((s) => !done.has(s.id)) ?? null;
 }
 
-function matches(value: string, obs: CalibrationObservation): boolean {
+export function matches(value: string, obs: Pick<CalibrationObservation, 'key'>): boolean {
   if (value === '') return false;
   if (obs.key === 'Dead') return value.startsWith('Dead:');
   // Some browsers report the spacing character for a dead key instead of "Dead".

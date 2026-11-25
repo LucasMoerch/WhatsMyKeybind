@@ -9,7 +9,7 @@ interface Props {
   onImport(state: ProfilesState): void;
 }
 
-export function ShareControls({ state, onImport }: Props) {
+export default function ShareControls({ state, onImport }: Props) {
   const [link, setLink] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);

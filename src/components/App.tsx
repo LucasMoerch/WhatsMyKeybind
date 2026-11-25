@@ -1,20 +1,23 @@
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { BoardConfig } from '../domain/geometry';
-import { createProfileStore, decodeHash } from '../domain/profileStore';
+import { inferSetup, learnLayout, shapeFromCode, type LearnResult, type TypedKey } from '../domain/inference';
+import { createProfileStore, decodeHash, type ProfileInput } from '../domain/profileStore';
 import { resolve } from '../domain/resolver';
-import type { Layer, Layout, LayoutsIndex, SymbolEntry } from '../domain/types';
-import { loadLayout, loadLayoutsIndex, loadSymbolsIndex } from '../lib/data';
+import type { KeyboardProfile, Landmarks, Layer, Layout, LayoutsIndex, SymbolEntry } from '../domain/types';
+import { loadLandmarks, loadLayout, loadLayoutsIndex, loadSymbolsIndex } from '../lib/data';
+import { isTouched, markTouched } from '../lib/touched';
 import { KeybindPanel } from './KeybindPanel';
 import { KeyboardDiagram, type DiagramHighlight } from './KeyboardDiagram';
-import { KeystrokeTester } from './KeystrokeTester';
-import { ProfileManager } from './ProfileManager';
-import { ShareControls } from './ShareControls';
+import { KeyReadout } from './KeyReadout';
 import { SymbolSearch } from './SymbolSearch';
-import { Button, Card } from './ui';
+import { Button, OS_LABELS, Panel } from './ui';
 import { useAsync } from './useAsync';
+import { useKeyTracker } from './useKeyTracker';
 import { useProfiles } from './useProfiles';
 
+const SetupSheet = lazy(() => import('./SetupSheet'));
 const CalibrationWizard = lazy(() => import('./CalibrationWizard'));
+const ShareControls = lazy(() => import('./ShareControls'));
 
 function useLayout(index: LayoutsIndex | undefined, id: string | undefined) {
   const entry = index?.find((l) => l.id === id);
@@ -23,7 +26,7 @@ function useLayout(index: LayoutsIndex | undefined, id: string | undefined) {
 
 function Loading({ what }: { what: string }) {
   return (
-    <p role="status" className="text-sm text-slate-500">
+    <p role="status" className="text-sm text-ink-2">
       Loading {what}…
     </p>
   );
@@ -31,7 +34,7 @@ function Loading({ what }: { what: string }) {
 
 function LoadError({ what, onRetry }: { what: string; onRetry(): void }) {
   return (
-    <div role="alert" className="flex flex-wrap items-center gap-2 rounded-md bg-rose-50 p-3 text-sm text-rose-800 dark:bg-rose-950 dark:text-rose-200">
+    <div role="alert" className="flex flex-wrap items-center gap-3 rounded-2xl border border-red-300 bg-red-50 p-3 text-sm text-red-900 dark:border-red-900 dark:bg-red-950 dark:text-red-100">
       Could not load {what}. Check your connection and try again.
       <Button onClick={onRetry}>Retry</Button>
     </div>
@@ -47,29 +50,114 @@ function importFromHash(): string | null {
   return `Imported ${incoming.profiles.length} profile(s) from the link.`;
 }
 
+interface LayoutMapLike {
+  forEach(cb: (value: string, key: string) => void): void;
+}
+type KeyboardApi = { getLayoutMap?: () => Promise<LayoutMapLike> };
+
+async function chromiumLayoutMap(): Promise<Map<string, string> | null> {
+  const api = (navigator as Navigator & { keyboard?: KeyboardApi }).keyboard;
+  if (!api?.getLayoutMap) return null;
+  try {
+    const raw = await api.getLayoutMap();
+    const map = new Map<string, string>();
+    raw.forEach((v, k) => map.set(k, v));
+    return map;
+  } catch {
+    return null;
+  }
+}
+
+type Sheet = { kind: 'none' } | { kind: 'edit' } | { kind: 'new' } | { kind: 'calibrate' } | { kind: 'share' };
+interface Notice {
+  text: string;
+  undo?: () => void;
+}
+
 export function App() {
+  const [importNotice] = useState<string | null>(() => importFromHash());
   const layoutsIndex = useAsync('layouts-index', loadLayoutsIndex);
   const symbolsIndex = useAsync('symbols-index', loadSymbolsIndex);
-  // Profiles shared through a #s=... link are merged into storage before the
-  // profile hook reads it, then the hash is cleared so a reload does not re-import.
-  const [importNotice] = useState<string | null>(() => importFromHash());
   const { state, active, actions, recovered } = useProfiles(localStorage);
-
   const index = layoutsIndex.data;
   const osLayout = useLayout(index, active?.osLayoutId);
   const keycapLayout = useLayout(index, active?.keycapLayoutId);
+  const languages = useMemo(() => (navigator.languages?.length ? navigator.languages : [navigator.language || 'en']), []);
+
+  const [notice, setNotice] = useState<Notice | null>(importNotice ? { text: importNotice } : null);
+  const [sheet, setSheet] = useState<Sheet>({ kind: 'none' });
+  const [learned, setLearned] = useState<LearnResult | null>(null);
+  const landmarksRef = useRef<Landmarks | null>(null);
+  const typed = useRef<TypedKey[]>([]);
+
+  // First visit: set up "This computer" from what the browser tells us. No questions.
+  useEffect(() => {
+    if (!index || state.profiles.length > 0) return;
+    const created = actions.create(inferSetup({ userAgent: navigator.userAgent, languages, index }));
+    // Chromium can tell us the actual layout; upgrade the guess quietly if it disagrees.
+    void chromiumLayoutMap().then(async (map) => {
+      if (!map) return;
+      const landmarks = (landmarksRef.current ??= await loadLandmarks().catch(() => null));
+      if (!landmarks) return;
+      const better = inferSetup({ userAgent: navigator.userAgent, languages, index, hint: { map, landmarks } });
+      if (better.osLayoutId !== created.osLayoutId && !isTouched(created.id)) {
+        actions.update(created.id, { osLayoutId: better.osLayoutId, keycapLayoutId: better.osLayoutId, physicalShape: better.physicalShape });
+      }
+    });
+  }, [index, state.profiles.length, actions, languages]);
+
+  const nameOf = useCallback((id: string) => index?.find((l) => l.id === id)?.name ?? id, [index]);
+
+  // Everything typed on the page doubles as calibration.
+  const onKey = useCallback(
+    (k: TypedKey) => {
+      if (!active) return;
+      const shape = shapeFromCode(k.code);
+      if (shape && shape !== active.physicalShape && !isTouched(active.id)) {
+        const before = active.physicalShape;
+        actions.update(active.id, { physicalShape: shape });
+        setNotice({ text: `You pressed ${k.code}, so this is an ${shape.toUpperCase()} keyboard. Switched.`, undo: () => actions.update(active.id, { physicalShape: before }) });
+      }
+      typed.current = [...typed.current.slice(-40), k];
+      const evaluate = (landmarks: Landmarks) => {
+        const r = learnLayout(typed.current, landmarks, active.os, active.osLayoutId, languages);
+        setLearned(r);
+        const best = r.candidates[0];
+        if (r.status === 'contradicted' && best && !isTouched(active.id)) {
+          const before = { osLayoutId: active.osLayoutId, keycapLayoutId: active.keycapLayoutId };
+          const followKeys = active.keycapLayoutId === active.osLayoutId;
+          actions.update(active.id, { osLayoutId: best, ...(followKeys ? { keycapLayoutId: best } : {}) });
+          typed.current = typed.current.slice(-1);
+          setLearned({ status: 'confirmed', candidates: [best], evidence: 1 });
+          setNotice({ text: `What you typed matches ${nameOf(best)}, so I switched to it.`, undo: () => { markTouched(active.id); actions.update(active.id, before); } });
+        }
+      };
+      if (landmarksRef.current) evaluate(landmarksRef.current);
+      else
+        void loadLandmarks()
+          .then((lm) => {
+            landmarksRef.current = lm;
+            evaluate(lm);
+          })
+          .catch(() => undefined);
+    },
+    [active, actions, languages, nameOf],
+  );
+  const { pressed, last } = useKeyTracker(onKey);
+
+  // Switching profiles starts the evidence over.
+  const activeId = active?.id;
+  const activeLayout = active?.osLayoutId;
+  useEffect(() => {
+    typed.current = [];
+  }, [activeId, activeLayout]);
 
   const [symbol, setSymbol] = useState<SymbolEntry | null>(null);
   const [selectedOption, setSelectedOption] = useState(0);
-  const [pressed, setPressed] = useState<string[]>([]);
-  const [viewLayer, setViewLayer] = useState<Layer>('normal');
+  const [viewLayer, setViewLayer] = useState<Layer | null>(null);
   const [boardOverride, setBoardOverride] = useState<{ profileId: string | null; board: BoardConfig } | null>(null);
-  const [calibrating, setCalibrating] = useState(false);
 
-  const profileBoard: BoardConfig = active
-    ? { os: active.os, shape: active.physicalShape, formFactor: active.formFactor }
-    : { os: 'windows', shape: 'ansi', formFactor: 'tkl' };
-  // A manual diagram toggle only sticks while the same profile is active.
+  const profileBoard: BoardConfig = active ? { os: active.os, shape: active.physicalShape, formFactor: active.formFactor } : { os: 'windows', shape: 'ansi', formFactor: 'tkl' };
   const board = boardOverride && boardOverride.profileId === (active?.id ?? null) ? boardOverride.board : profileBoard;
 
   const result = useMemo(() => {
@@ -82,116 +170,244 @@ export function App() {
     });
   }, [symbol, active, osLayout, keycapLayout]);
 
-  const option = result?.options[Math.min(selectedOption, result.options.length - 1)];
+  const optionIndex = result ? Math.min(selectedOption, result.options.length - 1) : 0;
+  const option = result?.options[optionIndex];
   const highlight: DiagramHighlight = { pressed };
+  let optionLayer: Layer = 'normal';
   if (option?.kind === 'direct') {
     highlight.target = option.stroke.code;
     highlight.modifiers = option.stroke.modifiers.map((m) => m.code);
+    optionLayer = option.stroke.layer;
   } else if (option?.kind === 'deadKey') {
     highlight.steps = option.steps.map((s, i) => ({ code: s.code, n: i + 1 }));
     highlight.modifiers = option.steps.flatMap((s) => s.modifiers.map((m) => m.code));
+    optionLayer = option.steps[0].layer;
   }
+  // Show the layer the answer uses unless the user picked one.
+  const layer: Layer = viewLayer ?? (optionLayer === 'caps' ? 'normal' : optionLayer);
 
-  const pickOption = (i: number) => {
-    setSelectedOption(i);
-    const o = result?.options[i];
-    if (o?.kind === 'direct') setViewLayer(o.stroke.layer === 'caps' ? 'normal' : o.stroke.layer);
-    else if (o?.kind === 'deadKey') setViewLayer(o.steps[0].layer === 'caps' ? 'normal' : o.steps[0].layer);
-  };
-
-  const pickSymbol = (s: SymbolEntry) => {
-    setSymbol(s);
-    setSelectedOption(0);
-    if (!active || osLayout.status !== 'ready') return;
-    const r = resolve(s.c, { profile: active, osLayout: osLayout.data });
-    const first = r.options[0];
-    if (first?.kind === 'direct') setViewLayer(first.stroke.layer === 'caps' ? 'normal' : first.stroke.layer);
-    else if (first?.kind === 'deadKey') setViewLayer(first.steps[0].layer === 'caps' ? 'normal' : first.steps[0].layer);
-    else setViewLayer('normal');
+  const editActive = (input: ProfileInput) => {
+    if (!active) return;
+    markTouched(active.id);
+    actions.update(active.id, input);
   };
 
   return (
-    <div className="mx-auto max-w-6xl space-y-4 p-4">
-      <header>
-        <h1 className="text-2xl font-semibold">WhatsMyKeybind</h1>
-        <p className="text-sm text-slate-600 dark:text-slate-400">
-          Find the exact keys for any symbol, on the keyboard you are actually holding, with the layout your OS is actually using.
-        </p>
-      </header>
-
-      {importNotice && (
-        <p role="status" className="rounded-md bg-sky-50 p-2 text-sm dark:bg-sky-950">
-          {importNotice}
-        </p>
-      )}
-
-      <Card title="Your keyboards" id="keyboards-heading">
-        {layoutsIndex.status === 'error' && <LoadError what="the layout list" onRetry={layoutsIndex.retry} />}
-        {(layoutsIndex.status === 'loading' || layoutsIndex.status === 'idle') && <Loading what="layouts" />}
-        {index && (
-          <div className="space-y-3">
-            <ProfileManager layouts={index} state={state} active={active} actions={actions} recovered={recovered} />
-            <div className="flex flex-wrap items-start gap-2 border-t border-slate-200 pt-3 dark:border-slate-800">
-              <Button onClick={() => setCalibrating((c) => !c)} disabled={!active}>
-                {calibrating ? 'Hide calibration' : 'Calibrate this keyboard'}
-              </Button>
-              <ShareControls state={state} onImport={actions.importState} />
+    <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:py-10">
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="flex items-center gap-1 text-2xl font-black tracking-tight">
+          <span>whats</span>
+          <span className="cap cap-sm cap-target !min-w-0 !animate-none px-2 text-lg">my</span>
+          <span>keybind</span>
+          <span className="sr-only">WhatsMyKeybind</span>
+        </h1>
+        {state.profiles.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            <div role="radiogroup" aria-label="Active keyboard" className="flex flex-wrap gap-1.5">
+              {state.profiles.map((p) => (
+                <button key={p.id} type="button" role="radio" aria-checked={p.id === active?.id} onClick={() => actions.setActive(p.id)} className="chip font-semibold" aria-pressed={p.id === active?.id}>
+                  {p.name}
+                </button>
+              ))}
             </div>
-            {calibrating && active && (
-              <Suspense fallback={<Loading what="calibration" />}>
-                <CalibrationWizard
-                  os={active.os}
-                  expectedShape={active.physicalShape}
-                  layouts={index}
-                  onClose={() => setCalibrating(false)}
-                  onApply={(r) => {
-                    actions.update(active.id, r);
-                    setCalibrating(false);
-                  }}
-                />
-              </Suspense>
-            )}
+            <Button variant="ghost" onClick={() => setSheet({ kind: 'new' })}>
+              + Add keyboard
+            </Button>
           </div>
         )}
-      </Card>
+      </header>
 
-      {active && (
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-          <Card title="Find a keybind" id="search-heading">
-            {symbolsIndex.status === 'error' && <LoadError what="the symbol list" onRetry={symbolsIndex.retry} />}
-            {symbolsIndex.status === 'ready' && <SymbolSearch index={symbolsIndex.data} onSelect={pickSymbol} selected={symbol?.c ?? null} />}
-            {(osLayout.status === 'error' || keycapLayout.status === 'error') && (
-              <LoadError
-                what={`the layouts for ${active.name}`}
-                onRetry={() => {
-                  if (osLayout.status === 'error') osLayout.retry();
-                  if (keycapLayout.status === 'error') keycapLayout.retry();
+      <p className="max-w-2xl text-lg text-ink-2">
+        Your keycaps say one thing, your OS types another. Pick a symbol and see exactly which keys to press on the keyboard in front of you.
+      </p>
+
+      {recovered && <p role="status" className="rounded-2xl bg-accent-soft p-3 text-sm">Your saved keyboards could not be read, so they were set aside and you are starting fresh.</p>}
+      {layoutsIndex.status === 'error' && <LoadError what="the layout list" onRetry={layoutsIndex.retry} />}
+      {symbolsIndex.status === 'error' && <LoadError what="the symbol list" onRetry={symbolsIndex.retry} />}
+
+      <Panel label="Search">
+        {symbolsIndex.status === 'ready' ? <SymbolSearch index={symbolsIndex.data} onSelect={(s) => { setSymbol(s); setSelectedOption(0); setViewLayer(null); }} selected={symbol?.c ?? null} /> : symbolsIndex.status !== 'error' && <Loading what="symbols" />}
+        {active && index && (
+          <SetupLine
+            profile={active}
+            layoutName={nameOf(active.osLayoutId)}
+            keycapName={active.keycapLayoutId === active.osLayoutId ? null : nameOf(active.keycapLayoutId)}
+            learned={learned}
+            notice={notice}
+            onDismiss={() => setNotice(null)}
+            onAdjust={() => setSheet(sheet.kind === 'edit' ? { kind: 'none' } : { kind: 'edit' })}
+            onSwitch={(id) => editActive({ ...active, osLayoutId: id, keycapLayoutId: active.keycapLayoutId === active.osLayoutId ? id : active.keycapLayoutId })}
+            nameOf={nameOf}
+          />
+        )}
+      </Panel>
+
+      {index && sheet.kind !== 'none' && (
+        <Panel label="Setup">
+          <Suspense fallback={<Loading what="settings" />}>
+            {sheet.kind === 'new' && (
+              <SetupSheet
+                mode="new"
+                layouts={index}
+                initial={{ ...(active ?? inferSetup({ userAgent: navigator.userAgent, languages, index })), name: `Keyboard ${state.profiles.length + 1}` }}
+                onClose={() => setSheet({ kind: 'none' })}
+                onChange={(input) => {
+                  const p = actions.create(input);
+                  markTouched(p.id);
+                  setSheet({ kind: 'none' });
                 }}
               />
             )}
-            {osLayout.status === 'loading' && <Loading what="your layout" />}
-            {symbol && result && (
-              <div className="mt-4">
-                <KeybindPanel symbol={symbol} result={result} selected={Math.min(selectedOption, result.options.length - 1)} onSelect={pickOption} />
+            {sheet.kind === 'edit' && active && (
+              <SetupSheet
+                key={active.id}
+                mode="edit"
+                layouts={index}
+                initial={active}
+                onClose={() => setSheet({ kind: 'none' })}
+                onChange={editActive}
+                onCalibrate={() => setSheet({ kind: 'calibrate' })}
+                onDuplicate={() => {
+                  actions.duplicate(active.id);
+                  setSheet({ kind: 'none' });
+                }}
+                onDelete={() => {
+                  actions.remove(active.id);
+                  setSheet({ kind: 'none' });
+                }}
+              />
+            )}
+            {sheet.kind === 'calibrate' && active && (
+              <CalibrationWizard
+                os={active.os}
+                expectedShape={active.physicalShape}
+                layouts={index}
+                onClose={() => setSheet({ kind: 'none' })}
+                onApply={(r) => {
+                  editActive({ ...active, ...r, keycapLayoutId: active.keycapLayoutId === active.osLayoutId ? r.osLayoutId : active.keycapLayoutId });
+                  setSheet({ kind: 'none' });
+                }}
+              />
+            )}
+            {sheet.kind === 'share' && <ShareControls state={state} onImport={actions.importState} />}
+          </Suspense>
+        </Panel>
+      )}
+
+      {active && (osLayout.status === 'error' || keycapLayout.status === 'error') && (
+        <LoadError
+          what={`the layouts for ${active.name}`}
+          onRetry={() => {
+            if (osLayout.status === 'error') osLayout.retry();
+            if (keycapLayout.status === 'error') keycapLayout.retry();
+          }}
+        />
+      )}
+
+      {active && (
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+          <Panel label="Answer">
+            {symbol && result ? (
+              <KeybindPanel symbol={symbol} result={result} selected={optionIndex} onSelect={(i) => { setSelectedOption(i); setViewLayer(null); }} />
+            ) : (
+              <div className="grid h-full min-h-48 place-items-center text-center text-ink-2">
+                <p>
+                  Pick a symbol above.
+                  <br />
+                  The keys to press show up here and light up on your keyboard.
+                </p>
               </div>
             )}
-          </Card>
-          <Card title="Keyboard" id="diagram-heading">
-            <div className="space-y-4">
-              <KeyboardDiagram
-                board={board}
-                onBoardChange={(b) => setBoardOverride({ profileId: active.id, board: b })}
-                keycapLayout={keycapLayout.status === 'ready' ? keycapLayout.data : null}
-                osLayout={osLayout.status === 'ready' ? osLayout.data : null}
-                profile={active}
-                layer={viewLayer}
-                onLayerChange={setViewLayer}
-                highlight={highlight}
-              />
-              <KeystrokeTester onPressedChange={setPressed} />
-            </div>
-          </Card>
+          </Panel>
+          <Panel label="Keyboard" className="space-y-5">
+            <KeyboardDiagram
+              board={board}
+              onBoardChange={(b) => setBoardOverride({ profileId: active.id, board: b })}
+              keycapLayout={keycapLayout.status === 'ready' ? keycapLayout.data : null}
+              osLayout={osLayout.status === 'ready' ? osLayout.data : null}
+              profile={active}
+              layer={layer}
+              onLayerChange={setViewLayer}
+              highlight={highlight}
+            />
+            <KeyReadout last={last} />
+          </Panel>
         </div>
+      )}
+
+      <footer className="flex flex-wrap items-center justify-between gap-3 text-sm text-ink-2">
+        <span>Layouts from Unicode CLDR and xkeyboard-config. Nothing leaves your browser.</span>
+        <Button variant="ghost" onClick={() => setSheet({ kind: 'share' })} disabled={!state.profiles.length}>
+          Share or back up keyboards
+        </Button>
+      </footer>
+    </div>
+  );
+}
+
+interface SetupLineProps {
+  profile: KeyboardProfile;
+  layoutName: string;
+  keycapName: string | null;
+  learned: LearnResult | null;
+  notice: Notice | null;
+  onDismiss(): void;
+  onAdjust(): void;
+  onSwitch(id: string): void;
+  nameOf(id: string): string;
+}
+
+function SetupLine({ profile, layoutName, keycapName, learned, notice, onDismiss, onAdjust, onSwitch, nameOf }: SetupLineProps) {
+  const facts = [OS_LABELS[profile.os], layoutName, keycapName ? `${keycapName} keycaps` : null, profile.physicalShape.toUpperCase(), profile.formFactor === '60' ? '60%' : 'TKL'].filter(Boolean);
+  const suggestion = learned?.status === 'contradicted' ? learned.candidates[0] : undefined;
+  return (
+    <div className="mt-5 space-y-2 border-t border-dashed border-line pt-4 text-sm">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span className="text-ink-2">Typing on</span>
+        <button type="button" onClick={onAdjust} className="group flex flex-wrap items-center gap-1.5 text-left" aria-label={`Adjust ${profile.name}`}>
+          <b>{profile.name}</b>
+          {facts.map((f) => (
+            <span key={f} className="rounded-md bg-paper-2 px-1.5 py-0.5 text-xs font-semibold">
+              {f}
+            </span>
+          ))}
+          <span className="text-xs font-semibold text-accent underline-offset-2 group-hover:underline">Adjust</span>
+        </button>
+      </div>
+      <p className="text-ink-2" data-testid="layout-status">
+        {learned?.status === 'confirmed'
+          ? 'Layout confirmed by what you typed.'
+          : suggestion
+            ? null
+            : 'Guessed from your browser. Type anything here, or press the key right of L, and I will check it.'}
+        {suggestion && (
+          <span>
+            What you typed does not match {layoutName}. It looks like {nameOf(suggestion)}.{' '}
+            <button type="button" className="font-semibold text-accent underline" onClick={() => onSwitch(suggestion)}>
+              Switch to {nameOf(suggestion)}
+            </button>
+          </span>
+        )}
+      </p>
+      {notice && (
+        <p role="status" className="flex flex-wrap items-center gap-2 rounded-xl bg-accent-soft px-3 py-2">
+          {notice.text}
+          {notice.undo && (
+            <button
+              type="button"
+              className="font-semibold underline"
+              onClick={() => {
+                notice.undo?.();
+                onDismiss();
+              }}
+            >
+              Undo
+            </button>
+          )}
+          <button type="button" className="ml-auto text-ink-2" onClick={onDismiss} aria-label="Dismiss">
+            Close
+          </button>
+        </p>
       )}
     </div>
   );

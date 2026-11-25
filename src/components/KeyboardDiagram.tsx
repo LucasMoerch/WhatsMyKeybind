@@ -3,6 +3,7 @@ import { boardHeight, boardWidth, buildKeyboard, codeAt, fnHintFor, type BoardCo
 import { defaultRole, effectiveRole, keycapModifierLabel, roleLabel } from '../domain/modifiers';
 import { keyLabelFor } from '../domain/resolver';
 import type { KeyboardProfile, Layer, Layout, ModifierCode } from '../domain/types';
+import { Segmented } from './ui';
 
 export interface DiagramHighlight {
   target?: string;
@@ -24,7 +25,7 @@ interface Props {
   compact?: boolean;
 }
 
-const U = 40;
+const U = 44;
 const NAMES: Record<string, string> = {
   Backspace: 'Backspace',
   Tab: 'Tab',
@@ -58,15 +59,6 @@ function display(out: unknown): string {
 }
 
 type State = 'pressed' | 'target' | 'step' | 'modifier' | 'position' | 'none';
-
-const FILL: Record<State, string> = {
-  pressed: 'fill-emerald-300 dark:fill-emerald-700',
-  target: 'fill-amber-300 dark:fill-amber-600',
-  step: 'fill-violet-200 dark:fill-violet-700',
-  modifier: 'fill-sky-200 dark:fill-sky-700',
-  position: 'fill-amber-200 dark:fill-amber-700',
-  none: 'fill-white dark:fill-slate-800',
-};
 
 export function KeyboardDiagram({ board, onBoardChange, keycapLayout, osLayout, profile, layer, onLayerChange, highlight, compact }: Props) {
   const keys = useMemo(() => buildKeyboard(board), [board]);
@@ -113,8 +105,10 @@ export function KeyboardDiagram({ board, onBoardChange, keycapLayout, osLayout, 
     if (k.position && k.code !== 'Escape') {
       const keycapCode = codeAt(k.position, keycapOs, board.shape) ?? k.code;
       const keycap = k.code === 'Space' ? '' : keyLabelFor(keycapCode, keycapLayout);
-      const out = osLayout?.keys[k.code]?.[layer];
-      return { keycap, os: display(out) };
+      const os = display(osLayout?.keys[k.code]?.[layer]);
+      // Only show what the OS types when it differs from the legend: the mismatches are the point.
+      const same = os.toLowerCase() === keycap.toLowerCase();
+      return { keycap, os: same ? '' : os };
     }
     return { keycap: NAMES[k.code] ?? k.code, os: '' };
   };
@@ -124,65 +118,53 @@ export function KeyboardDiagram({ board, onBoardChange, keycapLayout, osLayout, 
   const altName = board.os === 'macos' ? 'Option' : 'AltGr';
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-3">
       {!compact && (
-        <div className="flex flex-wrap items-center gap-4 text-sm">
-          <fieldset className="flex items-center gap-2">
-            <legend className="sr-only">Shape</legend>
-            <span aria-hidden="true" className="text-slate-500">
-              Shape
-            </span>
-            {(['ansi', 'iso', 'jis'] as const).map((s) => (
-              <label key={s} className="flex items-center gap-1">
-                <input type="radio" name="diagram-shape" checked={board.shape === s} onChange={() => onBoardChange?.({ ...board, shape: s })} />
-                {s.toUpperCase()}
-              </label>
-            ))}
-          </fieldset>
-          <fieldset className="flex items-center gap-2">
-            <legend className="sr-only">Diagram size</legend>
-            <span aria-hidden="true" className="text-slate-500">
-              Size
-            </span>
-            {(['60', 'tkl'] as const).map((f) => (
-              <label key={f} className="flex items-center gap-1">
-                <input type="radio" name="diagram-size" checked={board.formFactor === f} onChange={() => onBoardChange?.({ ...board, formFactor: f })} />
-                {f === '60' ? '60%' : 'TKL'}
-              </label>
-            ))}
-          </fieldset>
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <Segmented
+            label="Shape"
+            value={board.shape}
+            onChange={(shape) => onBoardChange?.({ ...board, shape })}
+            options={[
+              { value: 'ansi', label: 'ANSI' },
+              { value: 'iso', label: 'ISO' },
+              { value: 'jis', label: 'JIS' },
+            ]}
+          />
+          <Segmented
+            label="Diagram size"
+            value={board.formFactor}
+            onChange={(formFactor) => onBoardChange?.({ ...board, formFactor })}
+            options={[
+              { value: '60', label: '60%' },
+              { value: 'tkl', label: 'TKL' },
+            ]}
+          />
           {onLayerChange && (
-            <label className="flex items-center gap-1">
-              <span className="text-slate-500">OS output for</span>
-              <select
-                aria-label="OS output layer"
-                className="rounded border border-slate-300 bg-white px-1 py-0.5 dark:border-slate-600 dark:bg-slate-900"
-                value={layer}
-                onChange={(e) => onLayerChange(e.target.value as Layer)}
-              >
-                <option value="normal">no modifier</option>
-                <option value="shift">Shift</option>
-                <option value="alt">{altName}</option>
-                <option value="shiftAlt">Shift + {altName}</option>
-              </select>
-            </label>
+            <Segmented
+              label="OS output layer"
+              value={layer === 'caps' ? 'normal' : layer}
+              onChange={onLayerChange}
+              options={[
+                { value: 'normal', label: 'Base' },
+                { value: 'shift', label: 'Shift' },
+                { value: 'alt', label: altName },
+                { value: 'shiftAlt', label: `Shift ${altName}` },
+              ]}
+            />
           )}
-          <span className="flex items-center gap-3 text-xs text-slate-500">
+          <span className="ml-auto flex items-center gap-3 text-xs text-ink-2">
             <span>
-              <span className="font-semibold text-slate-800 dark:text-slate-200">A</span> printed
+              <b className="text-ink">A</b> printed on the key
             </span>
             <span>
-              <span className="font-semibold text-sky-600 dark:text-sky-400">A</span> what the OS types
+              <b className="text-os">A</b> what the OS types
             </span>
           </span>
         </div>
       )}
-      <svg
-        viewBox={`-2 -2 ${width + 4} ${height + 4}`}
-        className="w-full select-none"
-        role="img"
-        aria-label={`${board.shape.toUpperCase()} ${board.formFactor === '60' ? '60%' : 'TKL'} keyboard diagram`}
-      >
+      <div className="-mx-1 overflow-x-auto px-1">
+      <svg viewBox={`-4 -4 ${width + 8} ${height + 8}`} className="w-full min-w-[620px] lg:min-w-0 select-none" role="img" aria-label={`${board.shape.toUpperCase()} ${board.formFactor === '60' ? '60%' : 'TKL'} keyboard diagram`}>
         {keys.map((k) => {
           const state = stateOf(k);
           const { keycap, os } = labels(k);
@@ -192,50 +174,40 @@ export function KeyboardDiagram({ board, onBoardChange, keycapLayout, osLayout, 
           const y = k.y * U;
           const w = k.w * U;
           const h = k.h * U;
-          const shapeEl = k.isoEnter ? (
-            <path
-              d={`M${x + 2} ${y + 2} h${w - 4} v${h - 4} h${-(w - 4 - 0.25 * U)} v${-(U - 2)} h${-0.25 * U} z`}
-              className={`${FILL[state]} stroke-slate-400 dark:stroke-slate-500`}
-            />
+          const g = 2; // gap between keys
+          const side = k.isoEnter ? (
+            <path className="k-side" strokeWidth={1} d={`M${x + g} ${y + g} h${w - 2 * g} v${h - 2 * g} h${-(w - 2 * g - 0.25 * U)} v${-(U - g)} h${-0.25 * U} z`} />
           ) : (
-            <rect x={x + 2} y={y + 2} width={w - 4} height={h - 4} rx={5} className={`${FILL[state]} stroke-slate-400 dark:stroke-slate-500`} />
+            <rect className="k-side" strokeWidth={1} x={x + g} y={y + g} width={w - 2 * g} height={h - 2 * g} rx={7} />
+          );
+          const top = k.isoEnter ? (
+            <path className="k-top" d={`M${x + 6} ${y + 4} h${w - 12} v${h - 15} h${-(w - 12 - 0.25 * U)} v${-(U - 4)} h${-0.25 * U} z`} />
+          ) : (
+            <rect className="k-top" x={x + 6} y={y + 4} width={w - 12} height={h - 15} rx={5} />
           );
           const small = keycap.length > 3;
           return (
             <g key={k.id} data-code={k.code} data-state={state}>
-              {shapeEl}
-              <text
-                data-label="keycap"
-                x={x + 7}
-                y={y + (small ? 16 : 18)}
-                className="fill-slate-800 dark:fill-slate-100"
-                fontSize={small ? 9 : 14}
-                fontWeight={600}
-              >
+              {side}
+              {top}
+              <text data-label="keycap" x={x + 10} y={y + (small ? 16 : 19)} className="k-ink" fontSize={small ? 8.5 : 13} fontWeight={700}>
                 {keycap}
               </text>
               {os && (
-                <text
-                  data-label="os"
-                  x={x + w - 7}
-                  y={y + h - 8}
-                  textAnchor="end"
-                  className="fill-sky-600 dark:fill-sky-400"
-                  fontSize={os.length > 3 ? 8 : 13}
-                >
+                <text data-label="os" x={x + w - 10} y={y + h - 16} textAnchor="end" className="k-os" fontSize={os.length > 3 ? 8 : 12} fontWeight={600}>
                   {os}
                 </text>
               )}
               {step && (
                 <>
-                  <circle cx={x + w - 9} cy={y + 10} r={8} className="fill-violet-600" />
-                  <text data-step="" x={x + w - 9} y={y + 14} textAnchor="middle" fontSize={11} fontWeight={700} className="fill-white">
+                  <circle cx={x + w - 9} cy={y + 9} r={8} fill="var(--step)" />
+                  <text data-step="" x={x + w - 9} y={y + 13} textAnchor="middle" fontSize={11} fontWeight={800} fill="white">
                     {step.n}
                   </text>
                 </>
               )}
               {fn && (
-                <text x={x + 6} y={y + h - 7} fontSize={9} fontWeight={700} className="fill-rose-600">
+                <text x={x + 9} y={y + h - 15} fontSize={9} fontWeight={800} fill="var(--accent)">
                   Fn
                 </text>
               )}
@@ -243,11 +215,8 @@ export function KeyboardDiagram({ board, onBoardChange, keycapLayout, osLayout, 
           );
         })}
       </svg>
-      {missingPressed.length > 0 && (
-        <p className="text-sm text-slate-600 dark:text-slate-400">
-          Pressed {missingPressed.join(', ')}, which is not on this diagram (on a 60% board it comes from the Fn layer).
-        </p>
-      )}
+      </div>
+      {missingPressed.length > 0 && <p className="text-sm text-ink-2">Pressed {missingPressed.join(', ')}, which is not on this diagram (on a 60% board it comes from the Fn layer).</p>}
     </div>
   );
 }

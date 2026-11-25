@@ -131,7 +131,7 @@ type Category = 'punctuation' | 'brackets' | 'quotes' | 'currency' | 'nordic' | 
 
 The index covers ASCII punctuation and symbols, Latin-1 Supplement, Latin Extended-A, General Punctuation, superscripts and subscripts, currency, letterlike symbols, number forms, arrows, mathematical operators, the Mac modifier glyphs in Miscellaneous Technical, and Greek letters. Any other character can still be resolved: typing a glyph that is not in the index produces an ad-hoc entry.
 
-### 3.5 `public/data/landmarks.json` (lazy, calibration only)
+### 3.5 `public/data/landmarks.json` (lazy, used by calibration and passive learning)
 
 ```ts
 interface Landmarks {
@@ -250,6 +250,17 @@ Decision rules:
 5. **Lost keys.** When the shape is `ansi`, for the top candidate, collect outputs on `IntlBackslash` (normal and shift) that appear on no other key's normal or shift layer. If any, emit `unreachableKeys`. Example: Apple Danish on a US ANSI board loses the dedicated `$`/`§` key, which is the Wooting-on-MacBook case. The characters may still be reachable another way (Apple Danish also has `$` on Shift + Option + 3), so the UI points the user to search instead of saying they cannot be typed.
 6. **getLayoutMap hint.** If available and the user clicks it, keep layouts whose `normal` outputs agree with the map on at least 90% of the 48 landmark codes. The result only pre-filters; it never selects.
 
+### 4.3 Zero-input setup and passive learning
+
+The goal is that a first-time visitor types nothing but the symbol they want.
+
+1. **Auto profile.** With an empty store, the app creates one profile named "This computer". `inferOs` reads the user agent. `inferLayoutId` tries the browser locale region, then the language, then the OS default (US). Shape defaults to ANSI for US layouts and ISO otherwise, form factor to TKL. Browser language is a weak signal for layout, so the UI labels this "guessed" until something confirms it.
+2. **Layout map upgrade.** Where `navigator.keyboard.getLayoutMap()` exists (Chromium), it pre-filters candidates silently and the best match replaces the guess.
+3. **Passive learning.** A global key tracker records non-repeat keydowns without Ctrl, Alt or Meta, including keys typed into the search box. After each key, `learnLayout` compares observed `key` values with landmark outputs for the current OS. Outcomes: `confirmed` (current layout agrees), `contradicted` (it does not, with ranked candidates: browser language first, then simpler ids), or `unknown`. A single contradiction suggests a switch; the UI prompts "press the key right of L" when evidence is thin.
+4. **Shape learning.** A press of `IntlBackslash` means ISO; `IntlRo` or `IntlYen` means JIS. ANSI is never inferred from absence.
+5. **Touched rule.** Automatic changes (steps 2 to 4) apply only to profiles the user has not edited (`wmk.touched.v1` in localStorage). Every automatic change shows an Undo notice. Edited profiles get a suggestion with a Switch button instead.
+6. The full setup sheet and the calibration wizard stay available behind "Adjust" for keyboards that are not the one being typed on.
+
 ## 5. Acceptance test matrix
 
 IDs are used as test titles so the matrix can be traced to code.
@@ -300,18 +311,22 @@ IDs are used as test titles so the matrix can be traced to code.
 
 | ID | Case |
 | --- | --- |
+| U-PROF-0 | A first visit auto-creates "This computer" with an inferred OS and layout, no form shown. |
 | U-PROF-1 | Creating a profile through the form adds it to the switcher and makes it active. |
-| U-PROF-2 | Duplicate and delete work from the profile list. |
+| U-PROF-2 | Adjust, duplicate and delete work from the setup sheet. |
+| U-LEARN-1 | Typed keys that contradict the guessed layout switch an untouched profile, with Undo restoring it. |
+| U-LEARN-2 | Pressing `IntlBackslash` switches an untouched profile to ISO. |
 | U-SEARCH-1 | Typing "snabel" shows `@` and selecting it shows a keybind. |
 | U-DIAG-1 | Diagram renders ANSI/ISO/JIS and 60/TKL toggles, with dual labels. |
 | U-DIAG-2 | Target key and modifiers are highlighted; dead-key steps are numbered. |
-| U-TEST-1 | The keystroke tester shows `code`, `key`, `location` and modifiers from a keydown. |
+| U-TEST-1 | The global key readout shows `code`, `key`, `location` and modifiers from a window keydown. |
 | U-LOAD-1 | A failed layout fetch shows an error state with retry. |
 
 ### E2E (Playwright, Chromium and WebKit, `tests/e2e/`)
 
 | ID | Case |
 | --- | --- |
+| E-0 | First visit shows a ready "This computer" profile and an answer for `@` with no setup. |
 | E-1 | Create two profiles, switch between them, `@` keybind updates. |
 | E-2 | Diagram switches ANSI/ISO/JIS and 60%/TKL. |
 | E-3 | Dead-key sequence and unmapped fallback render. |
@@ -328,3 +343,4 @@ IDs are used as test titles so the matrix can be traced to code.
 ## Changelog
 
 - v0.1: initial freeze.
+- v0.2: zero-input setup and passive learning (4.3), global key readout replaces the tester input, new tests U-PROF-0, U-LEARN-1, U-LEARN-2, E-0.

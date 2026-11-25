@@ -1,3 +1,4 @@
+import { buildLandmarks } from '../../src/domain/landmarks';
 import type { LayoutsIndex, SymbolsIndex } from '../../src/domain/types';
 import { layout } from '../helpers';
 
@@ -30,6 +31,7 @@ export function fixtureFetch(fail: (url: string) => boolean = () => false) {
     if (fail(url)) return new Response('nope', { status: 500 });
     if (url.endsWith('data/layouts-index.json')) return Response.json(layoutsIndex);
     if (url.endsWith('data/symbols-index.json')) return Response.json(symbolsIndex);
+    if (url.endsWith('data/landmarks.json')) return Response.json(buildLandmarks(LAYOUT_IDS.map(layout)));
     const m = /data\/layouts\/([a-z0-9-]+)\.json$/.exec(url);
     if (m?.[1]) return Response.json(layout(m[1]));
     return new Response('not found', { status: 404 });

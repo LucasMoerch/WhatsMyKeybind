@@ -2,6 +2,8 @@
 
 A static, client-side web app that answers "how do I type `@` on this keyboard?" for the keyboard you are actually holding and the layout your OS is actually using. Register several physical keyboards (say, a US ANSI Wooting on a MacBook set to Apple Danish), pick a symbol, and get the exact physical keys, drawn on a diagram of your board.
 
+On first visit there is nothing to fill in: the app guesses your OS and layout, creates a "This computer" profile, and checks the guess against whatever you type (Chromium can also read the layout map directly). Other keyboards, such as one you carry between machines, go through "+ Add keyboard".
+
 The design and its contracts live in [SPEC.md](SPEC.md).
 
 ## Quick start
