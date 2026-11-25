@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { adHocSymbol, searchSymbols } from '../../src/domain/symbols';
 import type { SymbolsIndex } from '../../src/domain/types';

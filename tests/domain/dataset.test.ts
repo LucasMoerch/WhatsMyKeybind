@@ -1,3 +1,4 @@
+// @vitest-environment node
 // Validates the full generated dataset in public/data. These only run after
 // `pnpm sync:layouts`; without it the suite says so instead of silently passing.
 import { existsSync, readFileSync } from 'node:fs';

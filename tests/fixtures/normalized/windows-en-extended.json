@@ -1,0 +1,348 @@
+{
+  "id": "windows-en-extended",
+  "os": "windows",
+  "name": "United States-International",
+  "locale": "en",
+  "keys": {
+    "Backquote": {
+      "normal": {
+        "dead": "`"
+      },
+      "shift": {
+        "dead": "~"
+      }
+    },
+    "Backslash": {
+      "normal": "\\",
+      "shift": "|",
+      "alt": "¬",
+      "shiftAlt": "¦"
+    },
+    "BracketLeft": {
+      "normal": "[",
+      "shift": "{",
+      "alt": "«"
+    },
+    "BracketRight": {
+      "normal": "]",
+      "shift": "}",
+      "alt": "»"
+    },
+    "Comma": {
+      "normal": ",",
+      "shift": "<",
+      "alt": "ç",
+      "shiftAlt": "Ç",
+      "caps": "<"
+    },
+    "Digit0": {
+      "normal": "0",
+      "shift": ")",
+      "alt": "’"
+    },
+    "Digit1": {
+      "normal": "1",
+      "shift": "!",
+      "alt": "¡",
+      "shiftAlt": "¹"
+    },
+    "Digit2": {
+      "normal": "2",
+      "shift": "@",
+      "alt": "²"
+    },
+    "Digit3": {
+      "normal": "3",
+      "shift": "#",
+      "alt": "³"
+    },
+    "Digit4": {
+      "normal": "4",
+      "shift": "$",
+      "alt": "¤",
+      "shiftAlt": "£"
+    },
+    "Digit5": {
+      "normal": "5",
+      "shift": "%",
+      "alt": "€"
+    },
+    "Digit6": {
+      "normal": "6",
+      "shift": {
+        "dead": "^"
+      },
+      "alt": "¼"
+    },
+    "Digit7": {
+      "normal": "7",
+      "shift": "&",
+      "alt": "½"
+    },
+    "Digit8": {
+      "normal": "8",
+      "shift": "*",
+      "alt": "¾"
+    },
+    "Digit9": {
+      "normal": "9",
+      "shift": "(",
+      "alt": "‘"
+    },
+    "Equal": {
+      "normal": "=",
+      "shift": "+",
+      "alt": "×",
+      "shiftAlt": "÷"
+    },
+    "IntlBackslash": {
+      "normal": "\\",
+      "shift": "|"
+    },
+    "KeyA": {
+      "normal": "a",
+      "shift": "A",
+      "alt": "á",
+      "shiftAlt": "Á"
+    },
+    "KeyB": {
+      "normal": "b",
+      "shift": "B"
+    },
+    "KeyC": {
+      "normal": "c",
+      "shift": "C",
+      "alt": "©",
+      "shiftAlt": "¢"
+    },
+    "KeyD": {
+      "normal": "d",
+      "shift": "D",
+      "alt": "ð",
+      "shiftAlt": "Ð"
+    },
+    "KeyE": {
+      "normal": "e",
+      "shift": "E",
+      "alt": "é",
+      "shiftAlt": "É"
+    },
+    "KeyF": {
+      "normal": "f",
+      "shift": "F"
+    },
+    "KeyG": {
+      "normal": "g",
+      "shift": "G"
+    },
+    "KeyH": {
+      "normal": "h",
+      "shift": "H"
+    },
+    "KeyI": {
+      "normal": "i",
+      "shift": "I",
+      "alt": "í",
+      "shiftAlt": "Í"
+    },
+    "KeyJ": {
+      "normal": "j",
+      "shift": "J"
+    },
+    "KeyK": {
+      "normal": "k",
+      "shift": "K"
+    },
+    "KeyL": {
+      "normal": "l",
+      "shift": "L",
+      "alt": "ø",
+      "shiftAlt": "Ø"
+    },
+    "KeyM": {
+      "normal": "m",
+      "shift": "M",
+      "alt": "µ"
+    },
+    "KeyN": {
+      "normal": "n",
+      "shift": "N",
+      "alt": "ñ",
+      "shiftAlt": "Ñ"
+    },
+    "KeyO": {
+      "normal": "o",
+      "shift": "O",
+      "alt": "ó",
+      "shiftAlt": "Ó"
+    },
+    "KeyP": {
+      "normal": "p",
+      "shift": "P",
+      "alt": "ö",
+      "shiftAlt": "Ö"
+    },
+    "KeyQ": {
+      "normal": "q",
+      "shift": "Q",
+      "alt": "ä",
+      "shiftAlt": "Ä"
+    },
+    "KeyR": {
+      "normal": "r",
+      "shift": "R",
+      "alt": "®"
+    },
+    "KeyS": {
+      "normal": "s",
+      "shift": "S",
+      "alt": "ß",
+      "shiftAlt": "§"
+    },
+    "KeyT": {
+      "normal": "t",
+      "shift": "T",
+      "alt": "þ",
+      "shiftAlt": "Þ"
+    },
+    "KeyU": {
+      "normal": "u",
+      "shift": "U",
+      "alt": "ú",
+      "shiftAlt": "Ú"
+    },
+    "KeyV": {
+      "normal": "v",
+      "shift": "V"
+    },
+    "KeyW": {
+      "normal": "w",
+      "shift": "W",
+      "alt": "å",
+      "shiftAlt": "Å"
+    },
+    "KeyX": {
+      "normal": "x",
+      "shift": "X"
+    },
+    "KeyY": {
+      "normal": "y",
+      "shift": "Y",
+      "alt": "ü",
+      "shiftAlt": "Ü"
+    },
+    "KeyZ": {
+      "normal": "z",
+      "shift": "Z",
+      "alt": "æ",
+      "shiftAlt": "Æ"
+    },
+    "Minus": {
+      "normal": "-",
+      "shift": "_",
+      "alt": "¥"
+    },
+    "Period": {
+      "normal": ".",
+      "shift": ">"
+    },
+    "Quote": {
+      "normal": {
+        "dead": "'"
+      },
+      "shift": {
+        "dead": "\""
+      },
+      "alt": "´",
+      "shiftAlt": "¨"
+    },
+    "Semicolon": {
+      "normal": ";",
+      "shift": ":",
+      "alt": "¶",
+      "shiftAlt": "°"
+    },
+    "Slash": {
+      "normal": "/",
+      "shift": "?",
+      "alt": "¿"
+    },
+    "Space": {
+      "normal": " ",
+      "shift": " "
+    }
+  },
+  "deadKeys": {
+    "'": {
+      " ": "'",
+      "a": "á",
+      "A": "Á",
+      "c": "ç",
+      "C": "Ç",
+      "e": "é",
+      "E": "É",
+      "i": "í",
+      "I": "Í",
+      "o": "ó",
+      "O": "Ó",
+      "u": "ú",
+      "U": "Ú",
+      "y": "ý",
+      "Y": "Ý"
+    },
+    "\"": {
+      " ": "\"",
+      "a": "ä",
+      "A": "Ä",
+      "e": "ë",
+      "E": "Ë",
+      "i": "ï",
+      "I": "Ï",
+      "o": "ö",
+      "O": "Ö",
+      "u": "ü",
+      "U": "Ü",
+      "y": "ÿ"
+    },
+    "`": {
+      " ": "`",
+      "a": "à",
+      "A": "À",
+      "e": "è",
+      "E": "È",
+      "i": "ì",
+      "I": "Ì",
+      "o": "ò",
+      "O": "Ò",
+      "u": "ù",
+      "U": "Ù"
+    },
+    "^": {
+      " ": "^",
+      "a": "â",
+      "A": "Â",
+      "e": "ê",
+      "E": "Ê",
+      "i": "î",
+      "I": "Î",
+      "o": "ô",
+      "O": "Ô",
+      "u": "û",
+      "U": "Û"
+    },
+    "~": {
+      " ": "~",
+      "a": "ã",
+      "A": "Ã",
+      "n": "ñ",
+      "N": "Ñ",
+      "o": "õ",
+      "O": "Õ"
+    }
+  },
+  "source": {
+    "kind": "cldr",
+    "ref": "release-43-1",
+    "file": "keyboards/windows/en-t-k0-windows-extended.xml"
+  }
+}

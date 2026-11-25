@@ -1,10 +1,11 @@
+// @vitest-environment node
 import { readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { cldrFileInfo, parseCldrKeyboard } from '../../scripts/lib/cldr';
 import { parseKeysymHeader, parseXkbRegistry, buildXkbLayout, createXkbResolver } from '../../scripts/lib/xkb';
 import { buildFixtureLayouts } from '../../scripts/lib/fixtures';
 import { LayoutSchema } from '../../src/domain/schemas';
-import { readFixture } from '../helpers';
+import { fixturePath, readFixture } from '../helpers';
 
 const REF = 'release-43-1';
 
@@ -114,7 +115,7 @@ describe('XKB parser', () => {
 describe('normalised fixtures', () => {
   it('D-GEN-5 match the committed expected JSON', () => {
     const built = buildFixtureLayouts();
-    const files = readdirSync(new URL('../fixtures/normalized/', import.meta.url)).filter((f) => f.endsWith('.json'));
+    const files = readdirSync(fixturePath('normalized')).filter((f) => f.endsWith('.json'));
     expect(files.length).toBeGreaterThanOrEqual(6);
     for (const f of files) {
       const id = f.replace(/\.json$/, '');

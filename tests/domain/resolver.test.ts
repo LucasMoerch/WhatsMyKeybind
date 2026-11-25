@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { resolve } from '../../src/domain/resolver';
 import { layout, profile } from '../helpers';
@@ -167,11 +168,13 @@ describe('unicode fallback', () => {
 
   it('D-FB-3 Linux uses Ctrl + Shift + U', () => {
     const p = profile({ os: 'linux', keycapLayoutId: 'linux-dk', osLayoutId: 'linux-dk' });
-    const r = resolve('→', { profile: p, osLayout: linuxDk, keycapLayout: linuxDk });
+    // → is not a good probe here: latin(type2) puts it on AltGr + I
+    expect(resolve('→', { profile: p, osLayout: linuxDk, keycapLayout: linuxDk }).options[0]?.kind).toBe('direct');
+    const r = resolve('✓', { profile: p, osLayout: linuxDk, keycapLayout: linuxDk });
     const fb = r.options[0];
     if (fb?.kind !== 'unicode') throw new Error('expected fallback');
     expect(fb.steps.join(' ')).toMatch(/Ctrl \+ Shift \+ U/);
-    expect(fb.steps.join(' ')).toMatch(/2192/);
+    expect(fb.steps.join(' ')).toMatch(/2713/);
     expect(fb.steps.join(' ')).toMatch(/Enter/);
   });
 

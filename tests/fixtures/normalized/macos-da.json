@@ -1,0 +1,384 @@
+{
+  "id": "macos-da",
+  "os": "macos",
+  "name": "Danish",
+  "locale": "da",
+  "keys": {
+    "Backquote": {
+      "normal": "<",
+      "shift": ">",
+      "alt": "≤",
+      "shiftAlt": "≥"
+    },
+    "Backslash": {
+      "normal": "'",
+      "shift": "*",
+      "alt": "@",
+      "shiftAlt": "º"
+    },
+    "BracketLeft": {
+      "normal": "å",
+      "shift": "Å",
+      "alt": "‘",
+      "shiftAlt": "’"
+    },
+    "BracketRight": {
+      "normal": {
+        "dead": "¨"
+      },
+      "shift": {
+        "dead": "^"
+      },
+      "alt": {
+        "dead": "~"
+      },
+      "shiftAlt": "^",
+      "caps": "¨"
+    },
+    "Comma": {
+      "normal": ",",
+      "shift": ";",
+      "alt": "‚",
+      "shiftAlt": "„"
+    },
+    "Digit0": {
+      "normal": "0",
+      "shift": "=",
+      "alt": "≠",
+      "shiftAlt": "≈"
+    },
+    "Digit1": {
+      "normal": "1",
+      "shift": "!",
+      "alt": "¡",
+      "shiftAlt": "¯"
+    },
+    "Digit2": {
+      "normal": "2",
+      "shift": "\"",
+      "alt": "“",
+      "shiftAlt": "”"
+    },
+    "Digit3": {
+      "normal": "3",
+      "shift": "#",
+      "alt": "§",
+      "shiftAlt": "$"
+    },
+    "Digit4": {
+      "normal": "4",
+      "shift": "€",
+      "alt": "£",
+      "shiftAlt": "¢"
+    },
+    "Digit5": {
+      "normal": "5",
+      "shift": "%",
+      "alt": "∞",
+      "shiftAlt": "‰"
+    },
+    "Digit6": {
+      "normal": "6",
+      "shift": "&",
+      "alt": "™",
+      "shiftAlt": "˜"
+    },
+    "Digit7": {
+      "normal": "7",
+      "shift": "/",
+      "alt": "¶",
+      "shiftAlt": "\\"
+    },
+    "Digit8": {
+      "normal": "8",
+      "shift": "(",
+      "alt": "[",
+      "shiftAlt": "{"
+    },
+    "Digit9": {
+      "normal": "9",
+      "shift": ")",
+      "alt": "]",
+      "shiftAlt": "}"
+    },
+    "Equal": {
+      "normal": {
+        "dead": "´"
+      },
+      "shift": {
+        "dead": "`"
+      },
+      "alt": "'",
+      "shiftAlt": "⁄",
+      "caps": "´"
+    },
+    "IntlBackslash": {
+      "normal": "$",
+      "shift": "§",
+      "alt": "",
+      "shiftAlt": "'"
+    },
+    "KeyA": {
+      "normal": "a",
+      "shift": "A",
+      "alt": "ª",
+      "shiftAlt": "Ê"
+    },
+    "KeyB": {
+      "normal": "b",
+      "shift": "B",
+      "alt": "∫",
+      "shiftAlt": "Ë"
+    },
+    "KeyC": {
+      "normal": "c",
+      "shift": "C",
+      "alt": "ç",
+      "shiftAlt": "Ç"
+    },
+    "KeyD": {
+      "normal": "d",
+      "shift": "D",
+      "alt": "∂",
+      "shiftAlt": "˘"
+    },
+    "KeyE": {
+      "normal": "e",
+      "shift": "E",
+      "alt": "é",
+      "shiftAlt": "É"
+    },
+    "KeyF": {
+      "normal": "f",
+      "shift": "F",
+      "alt": "ƒ",
+      "shiftAlt": "ﬁ"
+    },
+    "KeyG": {
+      "normal": "g",
+      "shift": "G",
+      "alt": "©",
+      "shiftAlt": "Á"
+    },
+    "KeyH": {
+      "normal": "h",
+      "shift": "H",
+      "alt": "«",
+      "shiftAlt": "»"
+    },
+    "KeyI": {
+      "normal": "i",
+      "shift": "I",
+      "alt": "|",
+      "shiftAlt": "ı"
+    },
+    "KeyJ": {
+      "normal": "j",
+      "shift": "J",
+      "alt": "‹",
+      "shiftAlt": "›"
+    },
+    "KeyK": {
+      "normal": "k",
+      "shift": "K",
+      "alt": "∆",
+      "shiftAlt": "˝"
+    },
+    "KeyL": {
+      "normal": "l",
+      "shift": "L",
+      "alt": "¬",
+      "shiftAlt": "ﬂ"
+    },
+    "KeyM": {
+      "normal": "m",
+      "shift": "M",
+      "alt": "µ",
+      "shiftAlt": "˛"
+    },
+    "KeyN": {
+      "normal": "n",
+      "shift": "N",
+      "alt": "ñ",
+      "shiftAlt": "Ñ"
+    },
+    "KeyO": {
+      "normal": "o",
+      "shift": "O",
+      "alt": "œ",
+      "shiftAlt": "Œ"
+    },
+    "KeyP": {
+      "normal": "p",
+      "shift": "P",
+      "alt": "π",
+      "shiftAlt": "∏"
+    },
+    "KeyQ": {
+      "normal": "q",
+      "shift": "Q",
+      "alt": "°",
+      "shiftAlt": "•"
+    },
+    "KeyR": {
+      "normal": "r",
+      "shift": "R",
+      "alt": "®",
+      "shiftAlt": "Â"
+    },
+    "KeyS": {
+      "normal": "s",
+      "shift": "S",
+      "alt": "ß",
+      "shiftAlt": "ˇ"
+    },
+    "KeyT": {
+      "normal": "t",
+      "shift": "T",
+      "alt": "†",
+      "shiftAlt": "‡"
+    },
+    "KeyU": {
+      "normal": "u",
+      "shift": "U",
+      "alt": "ü",
+      "shiftAlt": "Ü"
+    },
+    "KeyV": {
+      "normal": "v",
+      "shift": "V",
+      "alt": "√",
+      "shiftAlt": "◊"
+    },
+    "KeyW": {
+      "normal": "w",
+      "shift": "W",
+      "alt": "∑",
+      "shiftAlt": "˚"
+    },
+    "KeyX": {
+      "normal": "x",
+      "shift": "X",
+      "alt": "…",
+      "shiftAlt": "˙"
+    },
+    "KeyY": {
+      "normal": "y",
+      "shift": "Y",
+      "alt": "¥",
+      "shiftAlt": "Ÿ"
+    },
+    "KeyZ": {
+      "normal": "z",
+      "shift": "Z",
+      "alt": "Ω",
+      "shiftAlt": "¸"
+    },
+    "Minus": {
+      "normal": "+",
+      "shift": "?",
+      "alt": "±",
+      "shiftAlt": "¿"
+    },
+    "Period": {
+      "normal": ".",
+      "shift": ":",
+      "alt": "·",
+      "shiftAlt": "÷"
+    },
+    "Quote": {
+      "normal": "ø",
+      "shift": "Ø",
+      "alt": "ö",
+      "shiftAlt": "Ö"
+    },
+    "Semicolon": {
+      "normal": "æ",
+      "shift": "Æ",
+      "alt": "ä",
+      "shiftAlt": "Ä"
+    },
+    "Slash": {
+      "normal": "-",
+      "shift": "_",
+      "alt": "–",
+      "shiftAlt": "—"
+    },
+    "Space": {
+      "normal": " ",
+      "shift": " ",
+      "alt": " ",
+      "shiftAlt": " "
+    }
+  },
+  "deadKeys": {
+    "`": {
+      " ": "`",
+      "A": "À",
+      "a": "à",
+      "E": "È",
+      "e": "è",
+      "I": "Ì",
+      "i": "ì",
+      "O": "Ò",
+      "o": "ò",
+      "U": "Ù",
+      "u": "ù"
+    },
+    "´": {
+      " ": "´",
+      "A": "Á",
+      "a": "á",
+      "E": "É",
+      "e": "é",
+      "I": "Í",
+      "i": "í",
+      "O": "Ó",
+      "o": "ó",
+      "U": "Ú",
+      "u": "ú"
+    },
+    "^": {
+      " ": "^",
+      "A": "Â",
+      "a": "â",
+      "E": "Ê",
+      "e": "ê",
+      "I": "Î",
+      "i": "î",
+      "O": "Ô",
+      "o": "ô",
+      "U": "Û",
+      "u": "û"
+    },
+    "¨": {
+      " ": "¨",
+      "A": "Ä",
+      "a": "ä",
+      "E": "Ë",
+      "e": "ë",
+      "I": "Ï",
+      "i": "ï",
+      "O": "Ö",
+      "o": "ö",
+      "U": "Ü",
+      "u": "ü",
+      "Y": "Ÿ",
+      "y": "ÿ"
+    },
+    "~": {
+      " ": "~",
+      "A": "Ã",
+      "a": "ã",
+      "N": "Ñ",
+      "n": "ñ",
+      "O": "Õ",
+      "o": "õ"
+    }
+  },
+  "source": {
+    "kind": "cldr",
+    "ref": "release-43-1",
+    "file": "keyboards/osx/da-t-k0-osx.xml"
+  }
+}

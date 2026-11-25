@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { CALIBRATION_STEPS, evaluateCalibration, nextStep, prefilterByLayoutMap } from '../../src/domain/calibration';
 import { buildLandmarks } from '../../src/domain/landmarks';

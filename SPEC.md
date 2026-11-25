@@ -247,7 +247,7 @@ Decision rules:
 2. **Mac ISO swap.** On macOS, if `topLeft` reports `IntlBackslash`, emit `macIsoSwap`. This is expected macOS behaviour, shown as information so the user is not confused by the tester.
 3. **Shape conflict.** If an existing profile shape is passed in and differs from the observed shape, emit `shapeConflict`.
 4. **Layout narrowing.** For each candidate layout of the OS, score +1 for every observation whose `key` equals the landmark output for `code` in the layer given by `shiftKey` (`Dead` matches any `Dead:` entry). Candidates that miss any answered step are dropped. Remaining candidates are sorted by score, then name.
-5. **Unreachable keys.** When the shape is `ansi`, for the top candidate, collect outputs on `IntlBackslash` (normal and shift) that appear nowhere else in the layout. If any, emit `unreachableKeys`. Example: Apple Danish on a US ANSI board cannot type `$` or `§` directly, which is the Wooting-on-MacBook case.
+5. **Lost keys.** When the shape is `ansi`, for the top candidate, collect outputs on `IntlBackslash` (normal and shift) that appear on no other key's normal or shift layer. If any, emit `unreachableKeys`. Example: Apple Danish on a US ANSI board loses the dedicated `$`/`§` key, which is the Wooting-on-MacBook case. The characters may still be reachable another way (Apple Danish also has `$` on Shift + Option + 3), so the UI points the user to search instead of saying they cannot be typed.
 6. **getLayoutMap hint.** If available and the user clicks it, keep layouts whose `normal` outputs agree with the map on at least 90% of the 48 landmark codes. The result only pre-filters; it never selects.
 
 ## 5. Acceptance test matrix
