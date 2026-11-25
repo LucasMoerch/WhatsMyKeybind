@@ -48,9 +48,17 @@ const RANGES: [number, number][] = [
   [0x2100, 0x214f],
   [0x2150, 0x215f],
   [0x2190, 0x21ff],
+];
+
+// Big blocks where most characters are obscure: only keep what CLDR gives an English
+// annotation for (a decent proxy for "people actually look for this").
+const ANNOTATED_ONLY: [number, number][] = [
   [0x2200, 0x22ff],
   [0x2300, 0x23ff],
 ];
+
+// Mac modifier glyphs and friends, always included.
+const TECHNICAL = '⌘⌥⇧⌃⌫⌦⏎⎋⇥⇤⌅⌤⏏⌈⌉⌊⌋⌀⌂⏻⇪';
 
 const NORDIC = new Set('æÆøØåÅäÄöÖþÞðÐ');
 const QUOTES = new Set('"\'«»‚„‘’“”‹›`');
@@ -115,6 +123,11 @@ export function buildSymbolsIndex(input: BuildSymbolsInput): SymbolEntry[] {
   const maxAliases = input.maxAliases ?? 8;
   const cps = new Set<number>();
   for (const [lo, hi] of RANGES) for (let cp = lo; cp <= hi; cp++) cps.add(cp);
+  const english = input.annotations[0];
+  for (const [lo, hi] of ANNOTATED_ONLY) {
+    for (let cp = lo; cp <= hi; cp++) if (english?.has(String.fromCodePoint(cp))) cps.add(cp);
+  }
+  for (const ch of TECHNICAL) cps.add(ch.codePointAt(0) ?? 0);
   for (const ch of input.extra ?? []) {
     const cp = ch.codePointAt(0);
     if (cp !== undefined && Array.from(ch).length === 1) cps.add(cp);

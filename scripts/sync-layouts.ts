@@ -167,7 +167,7 @@ async function main() {
       ),
     );
   }
-  const symbols = SymbolsIndexSchema.parse(buildSymbolsIndex({ unicodeData, annotations, maxAliases: 6 }));
+  const symbols = SymbolsIndexSchema.parse(buildSymbolsIndex({ unicodeData, annotations, maxAliases: 5 }));
 
   if (layouts.length < MIN_LAYOUTS) throw new Error(`only ${layouts.length} layouts generated, need ${MIN_LAYOUTS}`);
 

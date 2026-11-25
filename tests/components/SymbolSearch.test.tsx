@@ -19,7 +19,7 @@ describe('SymbolSearch', () => {
     const user = userEvent.setup();
     const onSelect = vi.fn();
     render(<SymbolSearch index={symbolsIndex} onSelect={onSelect} />);
-    await user.type(screen.getByRole('searchbox', { name: /find a symbol/i }), '{{}{Enter}');
+    await user.type(screen.getByRole('searchbox', { name: /find a symbol/i }), '{{{Enter}');
     expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ c: '{' }));
   });
 });
