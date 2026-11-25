@@ -12,9 +12,10 @@ function snapshot(e: KeyboardEvent): KeySnapshot {
   if (e.ctrlKey) modifiers.push('Ctrl');
   if (e.altKey) modifiers.push('Alt');
   if (e.metaKey) modifiers.push('Meta');
-  if (e.getModifierState?.('AltGraph')) modifiers.push('AltGraph');
+  const altGraph = e.getModifierState?.('AltGraph') ?? false;
+  if (altGraph) modifiers.push('AltGraph');
   if (e.getModifierState?.('CapsLock')) modifiers.push('CapsLock');
-  return { code: e.code, key: e.key, location: e.location, shiftKey: e.shiftKey, altKey: e.altKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey, modifiers };
+  return { code: e.code, key: e.key, location: e.location, shiftKey: e.shiftKey, altKey: e.altKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey, altGraph, modifiers };
 }
 
 /**

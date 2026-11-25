@@ -40,20 +40,39 @@ async function lookUp(page: Page, query: string, name: RegExp) {
 const best = (page: Page) => page.getByRole('region', { name: /how to type/i }).getByRole('listitem').first();
 const key = (page: Page, code: string) => page.locator(`svg [data-code="${code}"]`);
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page }, info) => {
   await page.goto('/');
+  if (info.title.startsWith('E-0')) return;
+  await page.getByRole('button', { name: 'Skip and guess' }).click();
   await expect(keyboard(page, 'This computer')).toBeVisible();
 });
 
-test('E-0 first visit needs no setup, and typing corrects a wrong layout guess', async ({ page }) => {
+const press = (page: Page, code: string, key: string, altGraph = false) =>
+  page.evaluate(([c, k, g]) => {
+    // A real key goes down and comes back up; without the keyup it stays lit on the diagram.
+    for (const type of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(type, { code: c, key: k, bubbles: true, cancelable: true, modifierAltGraph: g } as KeyboardEventInit));
+  }, [code, key, altGraph] as const);
+
+test('E-0 first visit asks one question at a time, and Linux Danish gets @ on AltGr + 2', async ({ page }) => {
+  await expect(page.getByRole('heading', { name: 'Which computer is this?' })).toBeVisible();
+  await page.getByRole('group', { name: 'Operating system' }).getByRole('button', { name: /Linux/ }).click();
+  await expect(page.getByRole('heading', { name: /^Press / })).toBeVisible();
+  // An English browser on a Danish layout. An AltGr press is set aside, not counted.
+  await press(page, 'Digit2', '@', true);
+  await expect(page.getByRole('alert')).toContainText('AltGr');
+  await press(page, 'BracketLeft', 'å');
+  await press(page, 'Semicolon', 'æ');
+  await expect(page.getByTestId('onboard-layout')).toContainText('Danish');
+  await page.getByRole('group', { name: 'Physical shape' }).getByRole('button', { name: /^Yes/ }).click();
+
   await expect(keyboard(page, 'This computer')).toHaveAttribute('aria-checked', 'true');
-  // One tap on a popular symbol gives an answer straight away
   await page.getByRole('button', { name: /^@ COMMERCIAL AT/ }).click();
-  await expect(best(page).locator('kbd').last()).toBeVisible();
-  // An English browser on a Danish layout: the key right of L types æ
-  await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Semicolon', key: 'æ' })));
-  await expect(page.getByRole('status').filter({ hasText: /matches Danish/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: /adjust this computer/i })).toContainText('Danish');
+  await expect(best(page).locator('kbd')).toHaveText(['AltGr', '2']);
+  await expect(key(page, 'Digit2')).toHaveAttribute('data-state', 'target');
+  // A reload does not ask again
+  await page.reload();
+  await expect(keyboard(page, 'This computer')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Which computer is this?' })).toHaveCount(0);
 });
 
 test('E-1 two profiles, switching updates the @ keybind', async ({ page }) => {

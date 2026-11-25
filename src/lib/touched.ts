@@ -18,3 +18,22 @@ export function markTouched(id: string): void {
   const list = read();
   if (!list.includes(id)) localStorage.setItem(KEY, JSON.stringify([...list, id]));
 }
+
+// Set once the first-visit questions have been answered (or skipped).
+const ONBOARDED = 'wmk.onboarded.v1';
+
+export function isOnboarded(): boolean {
+  try {
+    return localStorage.getItem(ONBOARDED) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function markOnboarded(): void {
+  try {
+    localStorage.setItem(ONBOARDED, '1');
+  } catch {
+    // Private mode or blocked storage: worst case we ask again next visit.
+  }
+}

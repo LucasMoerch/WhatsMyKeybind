@@ -2,7 +2,7 @@
 
 A static, client-side web app that answers "how do I type `@` on this keyboard?" for the keyboard you are actually holding and the layout your OS is actually using. Register several physical keyboards (say, a US ANSI Wooting on a MacBook set to Apple Danish), pick a symbol, and get the exact physical keys, drawn on a diagram of your board.
 
-On first visit there is nothing to fill in: the app guesses your OS and layout, creates a "This computer" profile, and checks the guess against whatever you type (Chromium can also read the layout map directly). Other keyboards, such as one you carry between machines, go through "+ Add keyboard".
+On first visit the app asks three quick questions, one at a time: which OS, then one to four key presses to pin down the layout (on a Danish layout, the key right of P and the key right of L are enough), then whether there is a key between left Shift and Z. "Skip and guess" uses the browser's hints instead and keeps checking them against what you type. Other keyboards, such as one you carry between machines, go through "+ Add keyboard".
 
 The design and its contracts live in [SPEC.md](SPEC.md).
 

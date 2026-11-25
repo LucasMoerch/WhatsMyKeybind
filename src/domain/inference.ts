@@ -14,6 +14,10 @@ export function inferOs(userAgent: string): OS {
 // XKB layouts are named after countries, not languages.
 const LINUX_BY_LANG: Record<string, string> = { en: 'us', da: 'dk', sv: 'se', nb: 'no', nn: 'no', ja: 'jp', ko: 'kr', cs: 'cz', el: 'gr', uk: 'ua', et: 'ee', sl: 'si', sq: 'al' };
 
+// Rough order of how many people type on each layout family. Holds both XKB country
+// codes and CLDR language codes, since ids use one or the other.
+export const COMMON = ['us', 'en', 'gb', 'de', 'fr', 'es', 'it', 'br', 'pt', 'ru', 'pl', 'tr', 'se', 'sv', 'dk', 'da', 'no', 'nb', 'nl', 'cz', 'cs', 'hu', 'fi', 'ch', 'be', 'at', 'latam', 'ca'];
+
 export interface LayoutMapHint {
   map: ReadonlyMap<string, string>;
   landmarks: Landmarks;
@@ -73,6 +77,8 @@ export interface TypedKey {
   altKey: boolean;
   ctrlKey: boolean;
   metaKey: boolean;
+  /** Linux and macOS browsers report AltGr as its own modifier with altKey false. */
+  altGraph?: boolean;
 }
 
 export interface LearnResult {
@@ -90,34 +96,53 @@ export interface LearnResult {
  * landmarks only carry the base and shift layers.
  */
 export function learnLayout(typed: readonly TypedKey[], landmarks: Landmarks, os: OS, currentId: string, languages: readonly string[] = []): LearnResult {
+  const ofOs = Object.keys(landmarks.layouts).filter((id) => id.startsWith(`${os}-`));
+  const fits = (id: string, t: TypedKey) => {
+    const lm = landmarks.layouts[id];
+    if (!lm) return false;
+    const i = landmarks.codes.indexOf(t.code);
+    const v = (t.shiftKey ? lm.s : lm.n)[i] ?? '';
+    if (t.key === 'Dead') return v.startsWith('Dead:');
+    if (v.startsWith('Dead:')) return v.slice(5) === t.key;
+    // Caps Lock flips letters, so compare letters without case.
+    return v === t.key || (v.length === 1 && /\p{L}/u.test(v) && v.toLowerCase() === t.key.toLowerCase());
+  };
   const usable = typed.filter(
-    (t) => !t.altKey && !t.ctrlKey && !t.metaKey && t.code !== 'Space' && landmarks.codes.includes(t.code) && (t.key === 'Dead' || Array.from(t.key).length === 1),
+    (t) =>
+      !t.altKey &&
+      !t.altGraph &&
+      !t.ctrlKey &&
+      !t.metaKey &&
+      t.code !== 'Space' &&
+      landmarks.codes.includes(t.code) &&
+      (t.key === 'Dead' || Array.from(t.key).length === 1) &&
+      // A press no layout can explain is noise (an AltGr the browser didn't flag, a
+      // compose sequence, an IME). Counting it would rule out every layout for good.
+      ofOs.some((id) => fits(id, t)),
   );
   // Keys that type the same thing on every layout (most letters on QWERTY) prove little,
   // but they still rule out AZERTY, Dvorak and friends, so keep them.
-  const explains = (id: string) => {
-    const lm = landmarks.layouts[id];
-    if (!lm) return false;
-    return usable.every((t) => {
-      const i = landmarks.codes.indexOf(t.code);
-      const v = (t.shiftKey ? lm.s : lm.n)[i] ?? '';
-      if (t.key === 'Dead') return v.startsWith('Dead:');
-      if (v.startsWith('Dead:')) return v.slice(5) === t.key;
-      // Caps Lock flips letters, so compare letters without case.
-      return v === t.key || (v.length === 1 && /\p{L}/u.test(v) && v.toLowerCase() === t.key.toLowerCase());
-    });
-  };
-  const langs = languages.map((l) => l.split('-')[0]?.toLowerCase() ?? '');
-  const candidates = Object.keys(landmarks.layouts)
-    .filter((id) => id.startsWith(`${os}-`) && explains(id))
-    .sort((a, b) => {
-      const rank = (id: string) => {
-        const i = langs.findIndex((l) => l && id.startsWith(`${os}-${l}`));
-        return i < 0 ? 99 : i;
-      };
-      // Prefer plain variants ("macos-da") over exotic ones ("macos-da-var").
-      return rank(a) - rank(b) || a.split('-').length - b.split('-').length || a.localeCompare(b);
-    });
+  const explains = (id: string) => usable.every((t) => fits(id, t));
+  const candidates = rankLayouts(ofOs.filter(explains), os, languages);
   if (usable.length === 0) return { status: 'unknown', candidates, evidence: 0 };
   return { status: explains(currentId) ? 'confirmed' : 'contradicted', candidates, evidence: usable.length };
+}
+
+/** Best guess first: the browser's languages, then plain variants ("linux-dk") over exotic ones ("linux-dk-mac"). */
+export function rankLayouts(ids: readonly string[], os: OS, languages: readonly string[]): string[] {
+  const langs = languages.map((l) => {
+    const lang = l.split('-')[0]?.toLowerCase() ?? '';
+    return os === 'linux' ? (LINUX_BY_LANG[lang] ?? lang) : lang;
+  });
+  const rank = (id: string) => {
+    const i = langs.findIndex((l) => l && id.startsWith(`${os}-${l}`));
+    return i < 0 ? 99 : i;
+  };
+  // When the language says nothing, the more common layout of identical twins wins
+  // (German over Austrian, Swedish over Finnish), rather than the alphabet.
+  const common = (id: string) => {
+    const i = COMMON.indexOf(id.split('-')[1] ?? '');
+    return i < 0 ? 99 : i;
+  };
+  return [...ids].sort((a, b) => rank(a) - rank(b) || a.split('-').length - b.split('-').length || common(a) - common(b) || a.localeCompare(b));
 }

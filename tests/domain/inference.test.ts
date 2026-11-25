@@ -80,6 +80,17 @@ describe('learning the layout from typing', () => {
     expect(r).toMatchObject({ status: 'unknown', evidence: 0 });
   });
 
+  it('regression: AltGr+2 for @ on Linux Danish does not block learning', async () => {
+    const { learnLayout } = await import('../../src/domain/inference');
+    // Chrome and Firefox on Linux report AltGr with altKey false, AltGraph on.
+    const at = { ...t('Digit2', '@'), altGraph: true };
+    expect(learnLayout([at], landmarks, 'linux', 'linux-us', ['en-US'])).toMatchObject({ status: 'unknown', evidence: 0 });
+    // Even if the browser forgets to flag AltGr, that press must not rule out every layout.
+    const r = learnLayout([t('Digit2', '@'), t('Semicolon', 'æ')], landmarks, 'linux', 'linux-us', ['en-US']);
+    expect(r.status).toBe('contradicted');
+    expect(r.candidates[0]).toBe('linux-dk');
+  });
+
   it('treats Caps Lock letters as the same letter', async () => {
     const { learnLayout } = await import('../../src/domain/inference');
     expect(learnLayout([t('KeyQ', 'Q')], landmarks, 'windows', 'windows-en').status).toBe('confirmed');

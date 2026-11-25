@@ -5,7 +5,7 @@ import { createProfileStore, decodeHash, type ProfileInput } from '../domain/pro
 import { resolve } from '../domain/resolver';
 import type { KeyboardProfile, Landmarks, Layer, Layout, LayoutsIndex, SymbolEntry } from '../domain/types';
 import { loadLandmarks, loadLayout, loadLayoutsIndex, loadSymbolsIndex } from '../lib/data';
-import { isTouched, markTouched } from '../lib/touched';
+import { isOnboarded, isTouched, markOnboarded, markTouched } from '../lib/touched';
 import { KeybindPanel } from './KeybindPanel';
 import { KeyboardDiagram, type DiagramHighlight } from './KeyboardDiagram';
 import { KeyReadout } from './KeyReadout';
@@ -18,6 +18,7 @@ import { useProfiles } from './useProfiles';
 const SetupSheet = lazy(() => import('./SetupSheet'));
 const CalibrationWizard = lazy(() => import('./CalibrationWizard'));
 const ShareControls = lazy(() => import('./ShareControls'));
+const Onboarding = lazy(() => import('./Onboarding'));
 
 function useLayout(index: LayoutsIndex | undefined, id: string | undefined) {
   const entry = index?.find((l) => l.id === id);
@@ -50,24 +51,6 @@ function importFromHash(): string | null {
   return `Imported ${incoming.profiles.length} profile(s) from the link.`;
 }
 
-interface LayoutMapLike {
-  forEach(cb: (value: string, key: string) => void): void;
-}
-type KeyboardApi = { getLayoutMap?: () => Promise<LayoutMapLike> };
-
-async function chromiumLayoutMap(): Promise<Map<string, string> | null> {
-  const api = (navigator as Navigator & { keyboard?: KeyboardApi }).keyboard;
-  if (!api?.getLayoutMap) return null;
-  try {
-    const raw = await api.getLayoutMap();
-    const map = new Map<string, string>();
-    raw.forEach((v, k) => map.set(k, v));
-    return map;
-  } catch {
-    return null;
-  }
-}
-
 type Sheet = { kind: 'none' } | { kind: 'edit' } | { kind: 'new' } | { kind: 'calibrate' } | { kind: 'share' };
 interface Notice {
   text: string;
@@ -90,28 +73,33 @@ export function App() {
   const landmarksRef = useRef<Landmarks | null>(null);
   const typed = useRef<TypedKey[]>([]);
 
-  // First visit: set up "This computer" from what the browser tells us. No questions.
-  useEffect(() => {
-    if (!index || state.profiles.length > 0) return;
-    const created = actions.create(inferSetup({ userAgent: navigator.userAgent, languages, index }));
-    // Chromium can tell us the actual layout; upgrade the guess quietly if it disagrees.
-    void chromiumLayoutMap().then(async (map) => {
-      if (!map) return;
-      const landmarks = (landmarksRef.current ??= await loadLandmarks().catch(() => null));
-      if (!landmarks) return;
-      const better = inferSetup({ userAgent: navigator.userAgent, languages, index, hint: { map, landmarks } });
-      if (better.osLayoutId !== created.osLayoutId && !isTouched(created.id)) {
-        actions.update(created.id, { osLayoutId: better.osLayoutId, keycapLayoutId: better.osLayoutId, physicalShape: better.physicalShape });
-      }
-    });
-  }, [index, state.profiles.length, actions, languages]);
+  // First visit asks three quick questions. Profiles made by the old silent guess
+  // (one untouched "This computer") get asked too, since that guess could be wrong.
+  const [onboard, setOnboard] = useState<{ id: string | null } | null>(() => {
+    const only = state.profiles.length === 1 ? state.profiles[0] : undefined;
+    if (only && only.name === 'This computer' && !isTouched(only.id) && !isOnboarded()) return { id: only.id };
+    return null;
+  });
+  const showOnboarding = onboard !== null || state.profiles.length === 0;
+  const finishOnboarding = (input: ProfileInput, answered: boolean) => {
+    const target = onboard?.id ? state.profiles.find((p) => p.id === onboard.id) : undefined;
+    const id = target ? target.id : actions.create(input).id;
+    if (target) {
+      actions.update(target.id, { ...input, name: target.name });
+      actions.setActive(target.id);
+    }
+    if (answered) markTouched(id);
+    markOnboarded();
+    setOnboard(null);
+    setLearned(null);
+  };
 
   const nameOf = useCallback((id: string) => index?.find((l) => l.id === id)?.name ?? id, [index]);
 
   // Everything typed on the page doubles as calibration.
   const onKey = useCallback(
     (k: TypedKey) => {
-      if (!active) return;
+      if (!active || showOnboarding) return;
       const shape = shapeFromCode(k.code);
       if (shape && shape !== active.physicalShape && !isTouched(active.id)) {
         const before = active.physicalShape;
@@ -141,7 +129,7 @@ export function App() {
           })
           .catch(() => undefined);
     },
-    [active, actions, languages, nameOf],
+    [active, actions, languages, nameOf, showOnboarding],
   );
   const { pressed, last } = useKeyTracker(onKey);
 
@@ -225,6 +213,16 @@ export function App() {
       {layoutsIndex.status === 'error' && <LoadError what="the layout list" onRetry={layoutsIndex.retry} />}
       {symbolsIndex.status === 'error' && <LoadError what="the symbol list" onRetry={symbolsIndex.retry} />}
 
+      {showOnboarding ? (
+        index ? (
+          <Suspense fallback={<Loading what="setup" />}>
+            <Onboarding index={index} languages={languages} name={onboard?.id ? state.profiles.find((p) => p.id === onboard.id)?.name : undefined} onDone={finishOnboarding} />
+          </Suspense>
+        ) : (
+          layoutsIndex.status !== 'error' && <Loading what="layouts" />
+        )
+      ) : (
+        <>
       <Panel label="Search">
         {symbolsIndex.status === 'ready' ? <SymbolSearch index={symbolsIndex.data} onSelect={(s) => { setSymbol(s); setSelectedOption(0); setViewLayer(null); }} selected={symbol?.c ?? null} /> : symbolsIndex.status !== 'error' && <Loading what="symbols" />}
         {active && index && (
@@ -236,6 +234,11 @@ export function App() {
             notice={notice}
             onDismiss={() => setNotice(null)}
             onAdjust={() => setSheet(sheet.kind === 'edit' ? { kind: 'none' } : { kind: 'edit' })}
+            onRedo={() => {
+              setSheet({ kind: 'none' });
+              setOnboard({ id: active.id });
+            }}
+            answered={isTouched(active.id)}
             onSwitch={(id) => editActive({ ...active, osLayoutId: id, keycapLayoutId: active.keycapLayoutId === active.osLayoutId ? id : active.keycapLayoutId })}
             nameOf={nameOf}
           />
@@ -335,11 +338,16 @@ export function App() {
         </div>
       )}
 
+        </>
+      )}
+
       <footer className="flex flex-wrap items-center justify-between gap-3 text-sm text-ink-2">
         <span>Layouts from Unicode CLDR and xkeyboard-config. Nothing leaves your browser.</span>
-        <Button variant="ghost" onClick={() => setSheet({ kind: 'share' })} disabled={!state.profiles.length}>
-          Share or back up keyboards
-        </Button>
+        {!showOnboarding && (
+          <Button variant="ghost" onClick={() => setSheet({ kind: 'share' })}>
+            Share or back up keyboards
+          </Button>
+        )}
       </footer>
     </div>
   );
@@ -354,10 +362,12 @@ interface SetupLineProps {
   onDismiss(): void;
   onAdjust(): void;
   onSwitch(id: string): void;
+  onRedo(): void;
+  answered: boolean;
   nameOf(id: string): string;
 }
 
-function SetupLine({ profile, layoutName, keycapName, learned, notice, onDismiss, onAdjust, onSwitch, nameOf }: SetupLineProps) {
+function SetupLine({ profile, layoutName, keycapName, learned, notice, onDismiss, onAdjust, onSwitch, onRedo, answered, nameOf }: SetupLineProps) {
   const facts = [OS_LABELS[profile.os], layoutName, keycapName ? `${keycapName} keycaps` : null, profile.physicalShape.toUpperCase(), profile.formFactor === '60' ? '60%' : 'TKL'].filter(Boolean);
   const suggestion = learned?.status === 'contradicted' ? learned.candidates[0] : undefined;
   return (
@@ -373,13 +383,18 @@ function SetupLine({ profile, layoutName, keycapName, learned, notice, onDismiss
           ))}
           <span className="text-xs font-semibold text-accent underline-offset-2 group-hover:underline">Adjust</span>
         </button>
+        <button type="button" onClick={onRedo} className="text-xs font-semibold text-ink-2 underline-offset-2 hover:text-ink hover:underline">
+          Ask me again
+        </button>
       </div>
       <p className="text-ink-2" data-testid="layout-status">
         {learned?.status === 'confirmed'
           ? 'Layout confirmed by what you typed.'
           : suggestion
             ? null
-            : 'Guessed from your browser. Type anything here, or press the key right of L, and I will check it.'}
+            : answered
+              ? 'Set up from your answers.'
+              : 'Guessed from your browser. Type anything here, or press the key right of L, and I will check it.'}
         {suggestion && (
           <span>
             What you typed does not match {layoutName}. It looks like {nameOf(suggestion)}.{' '}

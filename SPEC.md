@@ -250,16 +250,16 @@ Decision rules:
 5. **Lost keys.** When the shape is `ansi`, for the top candidate, collect outputs on `IntlBackslash` (normal and shift) that appear on no other key's normal or shift layer. If any, emit `unreachableKeys`. Example: Apple Danish on a US ANSI board loses the dedicated `$`/`§` key, which is the Wooting-on-MacBook case. The characters may still be reachable another way (Apple Danish also has `$` on Shift + Option + 3), so the UI points the user to search instead of saying they cannot be typed.
 6. **getLayoutMap hint.** If available and the user clicks it, keep layouts whose `normal` outputs agree with the map on at least 90% of the 48 landmark codes. The result only pre-filters; it never selects.
 
-### 4.3 Zero-input setup and passive learning
+### 4.3 First-visit questions and passive learning
 
-The goal is that a first-time visitor types nothing but the symbol they want.
+Lucas's feedback on v0.2 showed the silent guess fails exactly where the app matters: an English browser on a Danish Linux layout was guessed as US, and nothing corrected it. v0.3 asks instead, one question at a time, each a single tap or key press.
 
-1. **Auto profile.** With an empty store, the app creates one profile named "This computer". `inferOs` reads the user agent. `inferLayoutId` tries the browser locale region, then the language, then the OS default (US). Shape defaults to ANSI for US layouts and ISO otherwise, form factor to TKL. Browser language is a weak signal for layout, so the UI labels this "guessed" until something confirms it.
-2. **Layout map upgrade.** Where `navigator.keyboard.getLayoutMap()` exists (Chromium), it pre-filters candidates silently and the best match replaces the guess.
-3. **Passive learning.** A global key tracker records non-repeat keydowns without Ctrl, Alt or Meta, including keys typed into the search box. After each key, `learnLayout` compares observed `key` values with landmark outputs for the current OS. Outcomes: `confirmed` (current layout agrees), `contradicted` (it does not, with ranked candidates: browser language first, then simpler ids), or `unknown`. A single contradiction suggests a switch; the UI prompts "press the key right of L" when evidence is thin.
-4. **Shape learning.** A press of `IntlBackslash` means ISO; `IntlRo` or `IntlYen` means JIS. ANSI is never inferred from absence.
-5. **Touched rule.** Automatic changes (steps 2 to 4) apply only to profiles the user has not edited (`wmk.touched.v1` in localStorage). Every automatic change shows an Undo notice. Edited profiles get a suggestion with a Switch button instead.
-6. The full setup sheet and the calibration wizard stay available behind "Adjust" for keyboards that are not the one being typed on.
+1. **OS.** Three big buttons; the user-agent guess is highlighted as "Looks like this one".
+2. **Layout by key press.** Candidates start as every layout of that OS, pre-filtered by `getLayoutMap()` where Chromium has it. `nextKeyQuestion` picks the key (from a fixed list described by position: right of L, Shift + 2, right of P, ...) whose answer splits the candidates with the smallest worst-case group. Any landmark key the user presses counts, not only the one asked for, judged on the layer actually pressed. Presses with AltGr, Alt, Ctrl or Meta are set aside with a hint. It stops when one layout family is left, after 4 presses, or after 2 presses that agree with the browser-language guess and leave no distinguishable popular rival (US vs UK). Ties go to the browser language, then plain variants, then a fixed popularity order.
+3. **Shape.** "Is there a key between left Shift and Z?" with a small picture: Yes (ISO), No (ANSI), and Japanese (JIS) when relevant. Pressing `IntlBackslash` answers ISO outside macOS.
+4. "Skip and guess" creates the profile from the guess without marking it touched, so passive learning can still correct it. Answered profiles are marked touched.
+5. **Passive learning** stays for skipped profiles: typed keys are compared with landmarks, but AltGr presses (`getModifierState('AltGraph')`, which Linux and macOS browsers report with `altKey` false) and any press that no layout of the OS explains are ignored. Before v0.3 one such press ruled out every layout forever.
+6. A single untouched "This computer" profile from v0.2 is asked the questions again on the next visit. "Ask me again" in the setup line reruns them for the active profile.
 
 ## 5. Acceptance test matrix
 
@@ -311,7 +311,8 @@ IDs are used as test titles so the matrix can be traced to code.
 
 | ID | Case |
 | --- | --- |
-| U-PROF-0 | A first visit auto-creates "This computer" with an inferred OS and layout, no form shown. |
+| U-PROF-0 | A first visit asks OS, one key press and shape, one at a time, and creates the profile from the answers. |
+| U-PROF-3 | Regression: an old silent US guess on Linux is asked again; an AltGr press is set aside; Linux Danish `@` resolves to AltGr + 2. |
 | U-PROF-1 | Creating a profile through the form adds it to the switcher and makes it active. |
 | U-PROF-2 | Adjust, duplicate and delete work from the setup sheet. |
 | U-LEARN-1 | Typed keys that contradict the guessed layout switch an untouched profile, with Undo restoring it. |
@@ -326,7 +327,7 @@ IDs are used as test titles so the matrix can be traced to code.
 
 | ID | Case |
 | --- | --- |
-| E-0 | First visit shows a ready "This computer" profile and an answer for `@` with no setup. |
+| E-0 | First-visit questions on Linux with a Danish layout end with `@` on AltGr + 2, and a reload does not ask again. |
 | E-1 | Create two profiles, switch between them, `@` keybind updates. |
 | E-2 | Diagram switches ANSI/ISO/JIS and 60%/TKL. |
 | E-3 | Dead-key sequence and unmapped fallback render. |
@@ -344,3 +345,4 @@ IDs are used as test titles so the matrix can be traced to code.
 
 - v0.1: initial freeze.
 - v0.2: zero-input setup and passive learning (4.3), global key readout replaces the tester input, new tests U-PROF-0, U-LEARN-1, U-LEARN-2, E-0.
+- v0.3: first-visit questions replace the silent guess (4.3); AltGr presses no longer poison passive learning; U-PROF-3 regression and key-question tests on the real dataset.
