@@ -146,7 +146,7 @@ export function parseCldrKeyboard(xml: string, meta: { file: string; ref: string
   const deadKeys: Record<string, Record<string, string>> = {};
   for (const t of transforms) {
     const [dead, base, ...rest] = t.from;
-    if (!dead || !base || rest.length || !usedDead.has(dead)) continue;
+    if (!dead || !base || rest.length || !usedDead.has(dead) || isUnprintable(t.to)) continue;
     const table = (deadKeys[dead] ??= {});
     if (!(base in table)) table[base] = t.to;
   }

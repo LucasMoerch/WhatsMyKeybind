@@ -90,7 +90,8 @@ describe('XKB parser', () => {
     const registry = parseXkbRegistry(readFixture('raw', 'xkb', 'base.xml'));
     const dk = registry.find((r) => r.name === 'dk' && r.variant === null);
     expect(dk).toMatchObject({ description: 'Danish', country: 'DK', language: 'da' });
-    const l = buildXkbLayout(resolver, dk!, 'xkeyboard-config-2.41');
+    if (!dk) throw new Error('dk missing from registry');
+    const l = buildXkbLayout(resolver, dk, 'xkeyboard-config-2.41');
     expect(LayoutSchema.safeParse(l).success).toBe(true);
     expect(l.id).toBe('linux-dk');
     // from latin(type2)
@@ -107,7 +108,8 @@ describe('XKB parser', () => {
 
   it('drops level 3 and 4 when the layout has no level3 switch', () => {
     const us = parseXkbRegistry(readFixture('raw', 'xkb', 'base.xml')).find((r) => r.name === 'us' && r.variant === null);
-    const l = buildXkbLayout(resolver, us!, 'xkeyboard-config-2.41');
+    if (!us) throw new Error('us missing from registry');
+    const l = buildXkbLayout(resolver, us, 'xkeyboard-config-2.41');
     expect(l.keys.Digit2).toEqual({ normal: '2', shift: '@' });
   });
 });

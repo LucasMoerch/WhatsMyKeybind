@@ -259,7 +259,6 @@ export function buildXkbLayout(resolver: XkbResolver, entry: XkbRegistryEntry, r
       }
     });
   }
-  for (const code of Object.keys(keys)) if (!Object.keys(keys[code] ?? {}).length) delete keys[code];
 
   // The Compose tables live in libX11, not xkeyboard-config, so compositions are
   // derived with Unicode normalisation. Good for Latin letters, which is what dead keys are for.
@@ -284,7 +283,7 @@ export function buildXkbLayout(resolver: XkbResolver, entry: XkbRegistryEntry, r
     os: 'linux',
     name: entry.description,
     locale: entry.language,
-    keys: sortKeys(keys),
+    keys: sortKeys(Object.fromEntries(Object.entries(keys).filter(([, v]) => Object.keys(v).length > 0))),
     deadKeys,
     source: { kind: 'xkb', ref, file: `symbols/${entry.name}${entry.variant ? `(${entry.variant})` : ''}` },
   };

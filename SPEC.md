@@ -122,7 +122,7 @@ interface SymbolEntry {
   c: string;       // the character
   cp: string;      // uppercase hex code point, no prefix, e.g. "0040"
   n: string;       // Unicode name, e.g. "COMMERCIAL AT"
-  a: string[];     // aliases, lowercase: CLDR annotations (en, da, sv, nb, de, fr, es) plus a small curated list
+  a: string[];     // aliases, lowercase: CLDR annotations (en, da, sv, no, de, fr, es) plus a small curated list
   g: Category[];   // categories
 }
 type Category = 'punctuation' | 'brackets' | 'quotes' | 'currency' | 'nordic' | 'accented'
