@@ -4,7 +4,7 @@
 // `vite build` and writes straight into dist/.
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { unicodeFallback } from '../../src/domain/fallback';
+import { otherWays, type Part } from '../../src/domain/otherWays';
 import type { OS, SymbolsIndex } from '../../src/domain/types';
 import { answer, Data, type Answer } from './answers';
 import { KEYBOARDS, OS_NAME, OS_ORDER, SYMBOLS, type Keyboard, type SymbolPage } from './catalog';
@@ -287,13 +287,28 @@ for (const k of KEYBOARDS) {
   });
 }
 
+// The tools every computer has for a character with no key: the same list the app
+// shows. It depends only on the computer, not the keyboard.
+const part = (p: Part) =>
+  'text' in p
+    ? esc(p.text)
+    : `<span class="whitespace-nowrap">${('keys' in p ? p.keys : p.typed).map((k) => `<kbd class="keytoken font-ui text-[13px] font-semibold">${esc(k)}</kbd>`).join('keys' in p ? ' + ' : '')}</span>`;
+const waysHtml = (char: string, os: OS) =>
+  `<ol class="m-0 flex list-none flex-col gap-3 p-0">${otherWays(char, os, unicodeName(char))
+    .map(
+      (w, i) =>
+        `<li class="flex items-baseline gap-3"><span class="font-hand text-2xl font-bold text-mark" aria-hidden="true">${i + 1}</span><span><span class="font-fell text-xl">${esc(w.title)}</span><br /><span class="text-sm leading-7">${w.how.map(part).join('')}</span>${w.note ? `<br /><span class="text-xs opacity-80">${esc(w.note)}</span>` : ''}</span></li>`,
+    )
+    .join('')}</ol><p class="m-0 mt-3 text-sm">Or copy it from here and paste it: <span class="select-all font-fell text-2xl">${esc(char)}</span></p>`;
+
 // One page per symbol: every keyboard in a table.
-// Does not depend on the layout, only on the computer.
 const fallbackFor = (s: SymbolPage) =>
-  OS_ORDER.map((os) => {
-    const steps = s.chars.flatMap((c) => unicodeFallback(c, os, 'tkl', unicodeName(c)).steps);
-    return `<h3 class="m-0 mt-3 text-base font-semibold">${OS_NAME[os]}</h3><ol class="m-0 list-decimal space-y-1 pl-5 text-sm">${steps.map((t) => `<li>${esc(t)}</li>`).join('')}</ol>`;
-  }).join('');
+  OS_ORDER.map(
+    (os) =>
+      `<h3 class="m-0 mt-4 mb-2 font-fell text-xl font-normal">On ${os === 'macos' ? 'a Mac' : OS_NAME[os]}</h3>${s.chars
+        .map((c) => (s.chars.length > 1 ? `<p class="m-0 mb-1 font-fell text-lg">${esc(c)}</p>` : '') + waysHtml(c, os))
+        .join('')}`,
+  ).join('');
 
 for (const s of SYMBOLS) {
   const trail: [string, string][] = [['Home', '/'], ['Symbols', '/symbols/'], [s.short, symPath(s)]];
@@ -328,7 +343,7 @@ const stepList = (a: Answer) =>
             `<li class="flex items-baseline gap-3"><span class="font-hand text-2xl font-bold text-mark" aria-hidden="true">${i + 1}</span><span><span class="font-fell text-xl">${st.verb} <strong>${esc(st.label)}</strong></span><br /><span class="text-sm">${esc(st.hint)}</span></span></li>`,
         )
         .join('')}</ol>`
-    : `<p class="m-0 text-sm">No key types ${esc(a.char)} here. Instead:</p><ol class="m-0 list-decimal space-y-1 pl-5 text-sm">${a.fallback.map((t) => `<li>${esc(t)}</li>`).join('')}</ol>`;
+    : `<p class="m-0 mb-3 text-sm">This keyboard has no key for ${esc(a.char)}. Other ways to get it:</p>${waysHtml(a.char, a.os)}`;
 
 for (const { k, s } of pairs) {
   const r = row(k, s);

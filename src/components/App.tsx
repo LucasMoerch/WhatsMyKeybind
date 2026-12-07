@@ -8,6 +8,7 @@ import type { KeyboardProfile, Landmarks, Layout, LayoutsIndex, OS, SymbolEntry 
 import { loadLandmarks, loadLayout, loadLayoutsIndex, loadSymbolsIndex } from '../lib/data';
 import { recall, remember, type Detected } from '../lib/remember';
 import { LanguageSelect } from './LanguageSelect';
+import { OtherWays } from './OtherWays';
 import { EnterQuestion } from './EnterPicture';
 import { SymbolShelf } from './SymbolShelf';
 import { TreasureMap } from './TreasureMap';
@@ -274,16 +275,7 @@ export function App({ page }: { page?: PageSeed } = {}) {
           ))}
         </ol>
       ) : (
-        best?.kind === 'unicode' && (
-          <div className={`${INTER} space-y-2 text-sm`}>
-            <p className="text-base">No key on your keyboard types {symbol.c}. You can still type it like this:</p>
-            <ol className="list-decimal space-y-1 pl-5">
-              {best.steps.map((s) => (
-                <li key={s}>{s}</li>
-              ))}
-            </ol>
-          </div>
-        )
+        best?.kind === 'unicode' && current && <OtherWays char={symbol.c} os={current.os} name={symbol.n} />
       )}
       {symbol && layout.status === 'ready' && (
         <div className={`${INTER} flex flex-wrap items-center gap-2 text-sm`}>

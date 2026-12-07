@@ -59,7 +59,9 @@ describe('App', () => {
     const user = userEvent.setup();
     render(<App />);
     await user.type(await screen.findByRole('searchbox', { name: 'Find a symbol' }), '✓');
-    expect(await screen.findByText(/No key on your keyboard types ✓/)).toBeVisible();
+    expect(await screen.findByText(/Your keyboard has no key for ✓/)).toBeVisible();
+    expect(screen.getByRole('list', { name: 'Other ways to type ✓' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Copy ✓' })).toBeVisible();
     expect(document.querySelectorAll('[data-state="mark"]')).toHaveLength(0);
   });
 

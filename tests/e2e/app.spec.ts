@@ -120,7 +120,7 @@ test('E-3 dead keys say nothing appears yet, and a symbol no key types gets plai
 
   // ✓ is not in the curated index, so this also covers the ad-hoc glyph path
   await lookUp(page, '✓');
-  await expect(page.getByText('No key on your keyboard types ✓')).toBeVisible();
+  await expect(page.getByText('Your keyboard has no key for ✓')).toBeVisible();
   await expect(page.getByText(/Win \+ \./)).toBeVisible();
   await expect(page.locator('svg [data-state="mark"]')).toHaveCount(0);
 });
