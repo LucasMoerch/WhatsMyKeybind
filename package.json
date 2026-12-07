@@ -11,7 +11,7 @@
     "dev": "vite",
     "sync:layouts": "tsx scripts/sync-layouts.ts",
     "build": "pnpm sync:layouts && pnpm build:app",
-    "build:app": "tsc -p tsconfig.json && vite build",
+    "build:app": "tsc -p tsconfig.json && vite build && tsx scripts/seo/prerender.ts",
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.json",
     "lint": "eslint . --max-warnings 0",

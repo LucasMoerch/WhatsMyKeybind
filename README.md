@@ -17,6 +17,12 @@ pnpm dev
 
 `pnpm build` does the sync and the production build into `dist/`. `pnpm test` and `pnpm test:e2e` run the tests. The design is in [SPEC.md](SPEC.md).
 
+## Landing pages
+
+After the Vite build, `scripts/seo/prerender.ts` writes static pages into `dist/` for search engines and link previews: the home page text, a page per keyboard and per symbol, and an answer page per keyboard and symbol where the answer is worth a page (about 760). Their answers come from the same resolver as the map, which loads on top of each page. The keyboards and symbols are listed in `scripts/seo/catalog.ts`. It also writes `sitemap.xml`, `robots.txt` and `404.html`.
+
+The site address lives in `scripts/seo/site.ts`, or set `SITE_ORIGIN` when building. `public/og.png` comes from `scripts/seo/og.ts`, and the subset fonts in `src/fonts/` from `scripts/subset-fonts.sh`.
+
 ## Data
 
 Keyboard layouts come from [Unicode CLDR](https://cldr.unicode.org/) (macOS and Windows) and [xkeyboard-config](https://gitlab.freedesktop.org/xkeyboard-config/xkeyboard-config) (Linux), and symbol names from the Unicode Character Database. They are downloaded at build time and keep their own licenses.

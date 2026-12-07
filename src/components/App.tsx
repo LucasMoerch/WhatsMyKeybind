@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { inferLayoutId, learnLayout, shapeFromCode, type LearnResult, type TypedKey } from '../domain/inference';
+import { inferLayoutId, inferOs, learnLayout, shapeFromCode, type LearnResult, type TypedKey } from '../domain/inference';
 import { COMPUTER, plainName, sameOn } from '../domain/plain';
 import { resolve } from '../domain/resolver';
 import { mapKeys, stepsFor } from '../domain/steps';
@@ -8,7 +8,6 @@ import type { KeyboardProfile, Landmarks, Layout, LayoutsIndex, OS, SymbolEntry 
 import { loadLandmarks, loadLayout, loadLayoutsIndex, loadSymbolsIndex } from '../lib/data';
 import { recall, remember, type Detected } from '../lib/remember';
 import { LanguageSelect } from './LanguageSelect';
-import { Logo } from './Logo';
 import { EnterQuestion } from './EnterPicture';
 import { SymbolShelf } from './SymbolShelf';
 import { TreasureMap } from './TreasureMap';
@@ -83,7 +82,19 @@ function pick(index: SymbolEntry[] | undefined, query: string): { symbol: Symbol
   return { symbol: found[0] ?? null, others: Array.from(q).length === 1 ? [] : found.slice(1) };
 }
 
-export function App() {
+/**
+ * A landing page about one keyboard and symbol, such as "@ on a German keyboard".
+ * The page shows that keyboard straight away instead of detecting the visitor's,
+ * because that is what they searched for. Picking another map ends it.
+ */
+export interface PageSeed {
+  q: string;
+  ids: Partial<Record<OS, string>>;
+}
+
+const OSES: readonly OS[] = ['windows', 'macos', 'linux'];
+
+export function App({ page }: { page?: PageSeed } = {}) {
   const layoutsIndex = useAsync('layouts-index', loadLayoutsIndex);
   const symbolsIndex = useAsync('symbols-index', loadSymbolsIndex);
   const index = layoutsIndex.data;
@@ -93,6 +104,13 @@ export function App() {
   const [detected, setDetectedState] = useState<Detected | null>(recall);
   const [recheck, setRecheck] = useState(false);
   const [choosing, setChoosing] = useState(false);
+  // A symbol page with no keyboard of its own still finds out the visitor's.
+  const [onPage, setOnPage] = useState(() => !!page && Object.values(page.ids).some(Boolean));
+  // Their own computer when the page covers it, otherwise the first one it does.
+  const [pageOs] = useState<OS | undefined>(() => {
+    const os = inferOs(navigator.userAgent);
+    return page?.ids[os] ? os : OSES.find((o) => page?.ids[o]);
+  });
   const setDetected = useCallback((d: Detected) => {
     remember(d);
     setDetectedState(d);
@@ -102,11 +120,15 @@ export function App() {
   // keys for their computer. So it never guesses Android or iOS: it starts on the
   // most common computer with the browser's language, and shows the pickers.
   const current: Detected | null = useMemo(() => {
+    const pageLayout = pageOs && page?.ids[pageOs];
+    if (onPage && pageOs && pageLayout && index) {
+      return { os: pageOs, layoutId: pageLayout, shape: index.find((l) => l.id === pageLayout)?.defaultShape ?? 'iso', how: 'language', shapeAssumed: true };
+    }
     if (detected) return detected;
     if (!phone || !index) return null;
     const layoutId = inferLayoutId('windows', languages, index);
     return { os: 'windows', layoutId, shape: index.find((l) => l.id === layoutId)?.defaultShape ?? 'iso', how: 'language', shapeAssumed: true };
-  }, [detected, phone, index, languages]);
+  }, [detected, phone, index, languages, onPage, page, pageOs]);
 
   const profile = useMemo(() => (current ? asProfile(current) : null), [current]);
   const layout = useLayout(index, current?.layoutId);
@@ -121,7 +143,7 @@ export function App() {
   // Everything typed on the page doubles as a check on what we detected.
   const onKey = useCallback(
     (k: TypedKey) => {
-      if (!detected || choosing || recheck) return;
+      if (!detected || onPage || choosing || recheck) return;
       const shape = shapeFromCode(k.code);
       // Found out while they were using the page, so don't stop them to ask about Enter.
       if (shape && (detected.shapeAssumed || shape !== detected.shape)) setDetected({ ...detected, shape, shapeAssumed: false, wideEnter: detected.wideEnter ?? false });
@@ -148,11 +170,11 @@ export function App() {
           })
           .catch(() => undefined);
     },
-    [detected, choosing, recheck, languages, nameOf, setDetected],
+    [detected, onPage, choosing, recheck, languages, nameOf, setDetected],
   );
   const { pressed } = useKeyTracker(onKey);
 
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(page?.q ?? '');
   const legendRef = useRef<HTMLElement>(null);
   const tryRef = useRef<HTMLInputElement>(null);
   const focusTry = useRef(false);
@@ -188,13 +210,14 @@ export function App() {
   const marks = steps?.map((s, i) => ({ code: s.code, n: i + 1 })) ?? [];
 
   const choose = (d: Detected) => {
+    setOnPage(false);
     setDetected({ ...d, how: 'you', shapeAssumed: false });
     setLearned(null);
     typed.current = [];
   };
   const suggestion = learned?.status === 'contradicted' ? learned.candidates[0] : undefined;
-  const detecting = !phone && (!detected || recheck);
-  const askEnter = !phone && !!detected && detected.shape === 'iso' && detected.wideEnter === undefined;
+  const detecting = !onPage && !phone && (!detected || recheck);
+  const askEnter = !onPage && !phone && !!detected && detected.shape === 'iso' && detected.wideEnter === undefined;
   const where = current && index ? `${nameOf(current.layoutId)} keyboard on ${COMPUTER[current.os]}.` : '';
 
   const legend = current && (
@@ -321,113 +344,107 @@ export function App() {
 
   const mapAlt = steps?.length ? `Map: ${steps.map((s) => `${s.label} is ${s.hint.toLowerCase()}`).join('; ')}.` : 'Map of your keyboard.';
 
+  // The frame, logo, heading and footer are plain HTML in index.html (and in the
+  // prerendered pages), so crawlers and slow connections see them without this script.
   return (
-    <div className={`min-h-screen text-ink ${phone ? 'p-3' : 'p-7'}`}>
-      {/* Fills the window exactly, minus the margin around it, so a short page never scrolls. */}
-      <div className={`chart mx-auto flex max-w-[1400px] flex-col gap-5 rounded-md ${phone ? 'min-h-[calc(100vh-24px)] px-4 py-5' : 'min-h-[calc(100vh-56px)] px-12 py-8'}`}>
-        <h1 className="m-0 font-normal">
-          <Logo className={`block h-auto ${phone ? 'w-[200px]' : 'w-[240px]'}`} />
-        </h1>
+    <>
+    {layoutsIndex.status === 'error' && <LoadError what="the list of keyboards" onRetry={layoutsIndex.retry} />}
+    {symbolsIndex.status === 'error' && <LoadError what="the list of symbols" onRetry={symbolsIndex.retry} />}
 
-        {layoutsIndex.status === 'error' && <LoadError what="the list of keyboards" onRetry={layoutsIndex.retry} />}
-        {symbolsIndex.status === 'error' && <LoadError what="the list of symbols" onRetry={symbolsIndex.retry} />}
-
-        {phone && current && index && (
-          <div className={`${INTER} flex flex-col gap-1.5 text-[13px]`}>
-            <span>Map for the computer you're using:</span>
-            <div className="flex gap-2">
-              <select
-                aria-label="Computer"
-                className="min-w-0 flex-1 rounded-lg border-2 border-ink bg-transparent px-2.5 py-2 text-sm"
-                value={current.os}
-                onChange={(e) => {
-                  const os = e.target.value as OS;
-                  choose({ ...current, os, layoutId: sameOn(os, current.layoutId, index) });
-                }}
-              >
-                {(['windows', 'macos', 'linux'] as const).map((o) => (
-                  <option key={o} value={o}>
-                    {COMPUTER[o]}
-                  </option>
-                ))}
-              </select>
-              <LanguageSelect index={index} os={current.os} value={current.layoutId} onChange={(layoutId) => choose({ ...current, layoutId })} />
-            </div>
-          </div>
-        )}
-
-        {detecting ? (
-          index ? (
-            <Suspense fallback={<Status>Unrolling the map…</Status>}>
-              <Onboarding
-                index={index}
-                languages={languages}
-                recheck={recheck}
-                onDone={(d, wantsList) => {
-                  setDetected(d);
-                  setRecheck(false);
-                  setLearned(null);
-                  typed.current = [];
-                  if (wantsList) setChoosing(true);
-                }}
-              />
-            </Suspense>
-          ) : (
-            layoutsIndex.status !== 'error' && <Status>Unrolling the map…</Status>
-          )
-        ) : (
-          current &&
-          index &&
-          (choosing ? (
-            <Suspense fallback={<Status>Unrolling the map…</Status>}>
-              <Chooser
-                index={index}
-                value={current}
-                keys={keys}
-                onUse={(d) => {
-                  choose(d);
-                  setChoosing(false);
-                }}
-                onKeys={() => {
-                  setChoosing(false);
-                  setRecheck(true);
-                }}
-                onClose={() => setChoosing(false)}
-              />
-            </Suspense>
-          ) : askEnter ? (
-            <EnterQuestion onAnswer={(wideEnter) => setDetected({ ...current, wideEnter })} />
-          ) : (
-            <>
-              <div className={`flex gap-8 ${phone ? 'flex-col' : 'items-center'}`}>
-              {legend}
-              <div className={phone ? 'mx-auto w-full max-w-[340px]' : 'min-w-0 flex-1'}>
-                <TreasureMap
-                  keys={keys}
-                  os={current.os}
-                  shape={current.shape}
-                  layout={layout.status === 'ready' ? layout.data : null}
-                  marks={marks}
-                  symbol={symbol?.c}
-                  pressed={pressed}
-                  small={phone}
-                  chart
-                  label={mapAlt}
-                />
-              </div>
-              {phone && (
-                <button type="button" className={`${INTER} self-center text-sm text-link underline`} onClick={() => setChoosing(true)}>
-                  Wrong map?
-                </button>
-              )}
-            </div>
-            {layout.status === 'ready' && <SymbolShelf layout={layout.data} symbols={symbolsIndex.data} current={symbol?.c} onPick={pickSymbol} />}
-            </>
-          ))
-        )}
-
-        <footer className={`${INTER} mt-auto text-xs`}>Keyboard data from Unicode CLDR and xkeyboard-config. Nothing you type leaves your browser.</footer>
+    {phone && current && index && (
+      <div className={`${INTER} flex flex-col gap-1.5 text-[13px]`}>
+        <span>Map for the computer you're using:</span>
+        <div className="flex gap-2">
+          <select
+            aria-label="Computer"
+            className="min-w-0 flex-1 rounded-lg border-2 border-ink bg-transparent px-2.5 py-2 text-sm"
+            value={current.os}
+            onChange={(e) => {
+              const os = e.target.value as OS;
+              choose({ ...current, os, layoutId: sameOn(os, current.layoutId, index) });
+            }}
+          >
+            {(['windows', 'macos', 'linux'] as const).map((o) => (
+              <option key={o} value={o}>
+                {COMPUTER[o]}
+              </option>
+            ))}
+          </select>
+          <LanguageSelect index={index} os={current.os} value={current.layoutId} onChange={(layoutId) => choose({ ...current, layoutId })} />
+        </div>
       </div>
-    </div>
+    )}
+
+    {detecting ? (
+      index ? (
+        <Suspense fallback={<Status>Unrolling the map…</Status>}>
+          <Onboarding
+            index={index}
+            languages={languages}
+            recheck={recheck}
+            onDone={(d, wantsList) => {
+              setDetected(d);
+              setRecheck(false);
+              setLearned(null);
+              typed.current = [];
+              if (wantsList) setChoosing(true);
+            }}
+          />
+        </Suspense>
+      ) : (
+        layoutsIndex.status !== 'error' && <Status>Unrolling the map…</Status>
+      )
+    ) : (
+      current &&
+      index &&
+      (choosing ? (
+        <Suspense fallback={<Status>Unrolling the map…</Status>}>
+          <Chooser
+            index={index}
+            value={current}
+            keys={keys}
+            onUse={(d) => {
+              choose(d);
+              setChoosing(false);
+            }}
+            onKeys={() => {
+              setOnPage(false);
+              setChoosing(false);
+              setRecheck(true);
+            }}
+            onClose={() => setChoosing(false)}
+          />
+        </Suspense>
+      ) : askEnter ? (
+        <EnterQuestion onAnswer={(wideEnter) => setDetected({ ...current, wideEnter })} />
+      ) : (
+        <>
+          <div className={`flex gap-8 ${phone ? 'flex-col' : 'items-center'}`}>
+          {legend}
+          <div className={phone ? 'mx-auto w-full max-w-[340px]' : 'min-w-0 flex-1'}>
+            <TreasureMap
+              keys={keys}
+              os={current.os}
+              shape={current.shape}
+              layout={layout.status === 'ready' ? layout.data : null}
+              marks={marks}
+              symbol={symbol?.c}
+              pressed={pressed}
+              small={phone}
+              chart
+              label={mapAlt}
+            />
+          </div>
+          {phone && (
+            <button type="button" className={`${INTER} self-center text-sm text-link underline`} onClick={() => setChoosing(true)}>
+              Wrong map?
+            </button>
+          )}
+        </div>
+        {layout.status === 'ready' && <SymbolShelf layout={layout.data} symbols={symbolsIndex.data} current={symbol?.c} onPick={pickSymbol} />}
+        </>
+      ))
+    )}
+    </>
   );
 }

@@ -3,15 +3,35 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Find the exact keybind for any symbol on your keyboard, across macOS, Windows and Linux." />
-    <title>What's my keybind</title>
+    <title>What's my keybind: find any symbol on your keyboard</title>
+    <meta name="description" content="Type or paste a symbol and see exactly which keys make it on your keyboard, drawn on a map. Works for Windows, Mac and Linux keyboards in over 100 languages." />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <!-- Safari ignores SVG here, so the home screen icon is a PNG. -->
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="theme-color" content="#E9D7B0" />
+    <!--seo:head-->
   </head>
   <body>
-    <div id="root"></div>
+    <div class="min-h-screen p-3 text-ink min-[760px]:p-7">
+      <!-- Fills the window exactly, minus the margin around it, so the map never scrolls on its own. -->
+      <div class="chart mx-auto flex min-h-[calc(100vh-24px)] max-w-[1400px] flex-col gap-5 rounded-md px-4 py-5 min-[760px]:min-h-[calc(100vh-56px)] min-[760px]:px-12 min-[760px]:py-8">
+        <!--seo:top-->
+        <h1 class="m-0 font-normal">
+          <!--seo:logo-->
+          <svg viewBox="0 0 370 64" fill="none" role="img" aria-label="What's my keybind" class="block h-auto w-[200px] min-[760px]:w-[240px]">
+            <rect x="4" y="8" width="56" height="52" rx="10" fill="#D9C08E" stroke="#4A2E14" stroke-width="4" />
+            <rect x="12" y="8" width="40" height="38" rx="7" fill="#F4E7C8" stroke="#4A2E14" stroke-width="4" />
+            <path d="M23 18 L41 36 M41 18 L23 36" stroke="#B3261E" stroke-width="6" stroke-linecap="round" />
+            <text x="76" y="44" font-family="'IM Fell English', Georgia, serif" font-size="34" fill="#4A2E14">What's my keybind<tspan fill="#B3261E">.</tspan></text>
+          </svg>
+          <!--/seo:logo-->
+        </h1>
+        <!--/seo:top-->
+        <div id="root" class="flex flex-col gap-5"></div>
+        <footer class="mt-auto font-ui text-xs">Keyboard data from Unicode CLDR and xkeyboard-config. Nothing you type leaves your browser.</footer>
+      </div>
+    </div>
+    <!--seo:bottom-->
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

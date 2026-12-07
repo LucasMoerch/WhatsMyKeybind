@@ -1,0 +1,37 @@
+import { expect, test } from '@playwright/test';
+
+test.describe('prerendered landing pages', () => {
+  test.use({ userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36' });
+
+  test('the answer is in the HTML before any script runs', async ({ request }) => {
+    const html = await (await request.get('/keyboards/german/at-sign/')).text();
+    expect(html).toContain('<h1 class="m-0 text-3xl font-normal min-[760px]:text-[40px]">How to type @ on a German keyboard</h1>');
+    expect(html).toContain('On Windows and Linux, press AltGr + Q. On a Mac, press Option + L.');
+    expect(html).toMatch(/<link rel="canonical" href="https:\/\/[^"]+\/keyboards\/german\/at-sign\/" \/>/);
+    expect(html).toContain('"@type":"BreadcrumbList"');
+  });
+
+  test('the map opens on the page keyboard with the symbol already looked up', async ({ page }) => {
+    await page.goto('/keyboards/german/at-sign/');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('How to type @ on a German keyboard');
+    await expect(page.getByTestId('keyboard-name')).toHaveText('German keyboard on Windows.');
+    const steps = page.getByRole('list', { name: 'How to type @' }).getByRole('listitem');
+    await expect(steps.nth(0)).toContainText('Hold AltGr');
+    await expect(steps.nth(1)).toContainText('Press Q');
+    await expect(page.getByRole('heading', { name: /^Press the key/ })).toHaveCount(0);
+  });
+
+  test('home has crawlable links to keyboards and symbols', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('link', { name: 'German', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Symbols on a German keyboard');
+    await expect(page).toHaveURL(/\/keyboards\/german\/$/);
+  });
+
+  test('sitemap and robots', async ({ request }) => {
+    const sitemap = await (await request.get('/sitemap.xml')).text();
+    expect(sitemap).toContain('/keyboards/german/at-sign/</loc>');
+    expect(sitemap).not.toContain('404');
+    expect(await (await request.get('/robots.txt')).text()).toMatch(/Sitemap: https:\/\/.+\/sitemap\.xml/);
+  });
+});
