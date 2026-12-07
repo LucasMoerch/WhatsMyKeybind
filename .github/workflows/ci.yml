@@ -26,7 +26,7 @@ jobs:
         run: pnpm vitest run tests/domain/dataset.test.ts
       - run: pnpm build:app
       - run: pnpm check:budget
-      - run: pnpm exec playwright install --with-deps chromium webkit
+      - run: pnpm exec playwright install --with-deps chromium webkit firefox
       - run: pnpm test:e2e
       - uses: actions/upload-artifact@v4
         if: failure()
