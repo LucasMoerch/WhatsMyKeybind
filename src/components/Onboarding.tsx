@@ -26,6 +26,9 @@ interface Props {
 }
 
 const MODIFIER_CODES = /^(Shift|Control|Alt|Meta|OS|CapsLock|Fn)/;
+const NAVIGATION = /^(Tab|Escape|Arrow\w+|Home|End|PageUp|PageDown)$/;
+// Named keys that still stand for a key press we can use or explain.
+const TYPED = /^(Dead|Process|Unidentified)$/;
 
 export default function Onboarding({ index, languages, recheck = false, onDone }: Props) {
   const [os] = useState<OS>(() => inferOs(navigator.userAgent));
@@ -107,6 +110,16 @@ export default function Onboarding({ index, languages, recheck = false, onDone }
     onKeyRef.current = (e: KeyboardEvent) => {
       if (!question || !landmarks) return;
       if (e.repeat || MODIFIER_CODES.test(e.code)) return;
+      // Keyboard users still need to move around and press the buttons below, so
+      // Tab, Escape, the arrows and Enter or Space on a button are left alone.
+      if (NAVIGATION.test(e.key)) return;
+      if ((e.key === 'Enter' || e.key === ' ') && e.target instanceof Element && e.target.closest('button, a, input, select, textarea')) return;
+      // Other named keys (F5, Backspace) are not the answer, but reloading or the
+      // dev tools must keep working, so only say so and leave the browser alone.
+      if (e.key.length > 1 && !TYPED.test(e.key)) {
+        take(e.code, e.key, e.shiftKey);
+        return;
+      }
       if (e.ctrlKey || e.metaKey || e.altKey) {
         setMiss('That was with another key held. Just the key on its own, please.');
         return;

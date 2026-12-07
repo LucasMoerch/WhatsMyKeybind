@@ -96,9 +96,35 @@ describe('detecting the keyboard', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('another key held');
     fireEvent.keyDown(window, { code: 'Semicolon', key: 'Process' });
     expect(screen.getByRole('alert')).toHaveTextContent('input method');
-    fireEvent.keyDown(window, { code: 'F5', key: 'F5' });
+    // Said on screen, but the browser still gets to reload.
+    expect(fireEvent.keyDown(window, { code: 'F5', key: 'F5' })).toBe(true);
     expect(screen.getByRole('alert')).toHaveTextContent('not the one marked on the map');
     expect(screen.getByTestId('heard')).toHaveTextContent('Heard F5');
+  });
+
+  it('U-DET-2d the clue screen never traps the keyboard: Tab moves on and Enter presses a button', async () => {
+    onLinux();
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByRole('heading', { name: /^Press / });
+    expect(fireEvent.keyDown(window, { code: 'Tab', key: 'Tab' })).toBe(true);
+    expect(screen.queryByRole('alert')).toBeNull();
+    // A real Tab through the page reaches the skip buttons, and Enter on one works.
+    await user.tab();
+    await user.tab();
+    expect(screen.getByRole('button', { name: "Skip, I'll pick from a list" })).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(await screen.findByRole('region', { name: 'Which map is yours?' })).toBeVisible();
+  });
+
+  it('U-DET-2e the key asked for still counts when a button has focus', async () => {
+    onLinux();
+    render(<App />);
+    await screen.findByRole('heading', { name: /^Press / });
+    const skip = screen.getByRole('button', { name: "I can't find that key" });
+    skip.focus();
+    fireEvent.keyDown(skip, { code: 'Semicolon', key: 'æ' });
+    expect(await screen.findByRole('heading', { name: 'Which one looks like yours?' })).toBeVisible();
   });
 
   it('U-DET-2c says so when the page does not have the keyboard', async () => {
