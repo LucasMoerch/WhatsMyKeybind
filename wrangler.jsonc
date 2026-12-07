@@ -1,0 +1,13 @@
+// Cloudflare Worker that only serves the built site. Run `pnpm build` first, then
+// `npx wrangler deploy`.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "whatsmykeybind",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    // The page has no routes of its own, so a missing file should be a real 404
+    // rather than the page itself, which would hide a broken data link.
+    "not_found_handling": "none"
+  }
+}
