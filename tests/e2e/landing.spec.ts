@@ -28,6 +28,19 @@ test.describe('prerendered landing pages', () => {
     await expect(page).toHaveURL(/\/keyboards\/german\/$/);
   });
 
+  for (const js of [true, false]) {
+    test(`the keyboard and symbol lists show on the first screen${js ? '' : ' without JavaScript'}`, async ({ browser }) => {
+      const page = await browser.newPage({ javaScriptEnabled: js, viewport: { width: 1280, height: 800 } });
+      await page.goto('/');
+      await page.getByRole('link', { name: 'All keyboards' }).click();
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Keyboard layouts');
+      await expect(page.getByRole('link', { name: 'German', exact: true })).toBeInViewport();
+      await page.goto('/symbols/');
+      await expect(page.getByRole('link', { name: /at sign/ })).toBeInViewport();
+      await page.close();
+    });
+  }
+
   test('sitemap and robots', async ({ request }) => {
     const sitemap = await (await request.get('/sitemap.xml')).text();
     expect(sitemap).toContain('/keyboards/german/at-sign/</loc>');

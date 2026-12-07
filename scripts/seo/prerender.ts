@@ -101,6 +101,7 @@ interface Page {
   description: string;
   /** Replaces the logo heading at the top of the chart. Home keeps the logo as its h1. */
   top?: string;
+  /** Text below the map, or on the chart itself when the page has no map. */
   bottom: string;
   jsonLd: object[];
   seed?: { q: string; ids: Partial<Record<OS, string>> };
@@ -165,14 +166,18 @@ function render(p: Page): string {
   let html = template
     .replace(/<title>[\s\S]*?<\/title>/, `<title>${esc(p.title)}</title>`)
     .replace(/<meta name="description" content="[^"]*" \/>/, `<meta name="description" content="${esc(p.description)}" />`)
-    .replace('<!--seo:head-->', head)
-    .replace('<!--seo:bottom-->', p.bottom);
+    .replace('<!--seo:head-->', head);
   if (p.top) html = html.replace(/<!--seo:top-->[\s\S]*?<!--\/seo:top-->/, p.top);
   if (p.app === false) {
+    // No map here, so the list goes on the chart itself. Below it, the full-height
+    // chart would leave the first screen empty and the list out of sight.
     html = html
       .replace(/\s*<script type="module"[^>]*><\/script>/g, '')
       .replace(/\s*<link rel="modulepreload"[^>]*>/g, '')
-      .replace(/\s*<div id="root"[^>]*><\/div>/, '');
+      .replace(/<div id="root"[^>]*><\/div>/, `<main class="flex flex-col gap-8 font-ui">${p.bottom}</main>`)
+      .replace('<!--seo:bottom-->', '');
+  } else {
+    html = html.replace('<!--seo:bottom-->', section(p.bottom));
   }
   // Markers are for this script only.
   return html.replace(/\s*<!--\/?seo:[a-z]+-->/g, '');
@@ -203,7 +208,7 @@ write({
   title: "What's my keybind: find any symbol on your keyboard",
   description:
     'Type or paste a symbol and see exactly which keys make it on your keyboard, drawn on a map. Works for Windows, Mac and Linux keyboards in over 100 languages.',
-  bottom: section(`
+  bottom: (`
     <section>
       ${h2('Find the keys for any symbol')}
       <div class="max-w-[70ch] space-y-3 text-base">
@@ -238,7 +243,7 @@ write({
     ['Home', '/'],
     ['Keyboards', '/keyboards/'],
   ]),
-  bottom: section(`<section>${h2('Common keyboards')}${linkList(keyboardLinks)}</section><p class="m-0 text-sm">Not listed? The <a class="text-link underline hover:text-mark" href="/">map on the home page</a> knows ${data.index.length} layouts.</p>`),
+  bottom: (`<section>${h2('Common keyboards')}${linkList(keyboardLinks)}</section><p class="m-0 text-sm">Not listed? The <a class="text-link underline hover:text-mark" href="/">map on the home page</a> knows ${data.index.length} layouts.</p>`),
   jsonLd: [crumbsLd([['Home', '/'], ['Keyboards', '/keyboards/']])],
   app: false,
 });
@@ -252,7 +257,7 @@ write({
     ['Home', '/'],
     ['Symbols', '/symbols/'],
   ]),
-  bottom: section(`<section>${h2('Symbols people look for')}${linkList(symbolLinks)}</section>`),
+  bottom: (`<section>${h2('Symbols people look for')}${linkList(symbolLinks)}</section>`),
   jsonLd: [crumbsLd([['Home', '/'], ['Symbols', '/symbols/']])],
   app: false,
 });
@@ -276,7 +281,7 @@ for (const k of KEYBOARDS) {
     title: `Symbols on ${onA(k)}: @, €, brackets and more | ${SITE_NAME}`,
     description: clip(`Where @, €, brackets, backslash and every other common symbol is on ${onA(k)}, for Windows, Mac and Linux, with the keys shown on a map.`),
     top: top(`Symbols on ${esc(onA(k))}`, `Type any symbol into the map to see where it is, or pick one from the table below. ${covered.length < 3 ? `Covers ${covered.map((o) => OS_NAME[o]).join(' and ')} only.` : ''}`, trail),
-    bottom: section(`
+    bottom: (`
       <section>${h2(`Every common symbol on ${esc(onA(k))}`)}
         <div class="overflow-x-auto"><table class="w-full border-collapse text-sm">${header}<tbody>${rows}</tbody></table></div>
         <p class="mt-3 mb-0 text-sm">"No key" means the keyboard has no key for it. Each symbol's page shows the shortcut that still works.</p>
@@ -323,7 +328,7 @@ for (const s of SYMBOLS) {
     title: `How to type ${label(s)} on any keyboard | ${SITE_NAME}`,
     description: clip(`How to type ${s.name} (${s.short}) on Windows, Mac and Linux, for ${KEYBOARDS.length} keyboards from US and UK to German, French and Nordic. Shown on a map of your own keyboard.`),
     top: top(`How to type ${esc(label(s))}`, `The map below shows the keys for ${esc(s.name)} on your keyboard. The table lists it for every common keyboard.`, trail),
-    bottom: section(`
+    bottom: (`
       <section>${h2(`${esc(s.short)} on common keyboards`)}
         <div class="overflow-x-auto"><table class="w-full border-collapse text-sm">${header}<tbody>${rows}</tbody></table></div>
       </section>
@@ -365,7 +370,7 @@ for (const { k, s } of pairs) {
     title: `How to type ${label(s)} on ${onA(k)} | ${SITE_NAME}`,
     description: clip(`${quick} Step by step, with the keys shown on a map.`),
     top: top(`How to type ${esc(label(s))} on ${esc(onA(k))}`, esc(quick), trail),
-    bottom: section(`
+    bottom: (`
       ${perOs}
       ${dead ? `<p class="m-0 max-w-[70ch] text-sm">Some of these start with a dead key: the first press shows nothing until you press the next key. That is normal.</p>` : ''}
       ${more.length ? `<section>${h2(`More symbols on ${esc(onA(k))}`)}${linkList(more)}</section>` : ''}
@@ -395,7 +400,7 @@ write({
   title: `Page not found | ${SITE_NAME}`,
   description: 'This page is not on the map.',
   top: top('This page is not on the map', 'Try the <a class="text-link underline hover:text-mark" href="/">home page</a>, or pick a keyboard or symbol below.'),
-  bottom: section(`<section>${h2('Keyboards')}${linkList(keyboardLinks)}</section><section>${h2('Symbols')}${linkList(symbolLinks)}</section>`),
+  bottom: (`<section>${h2('Keyboards')}${linkList(keyboardLinks)}</section><section>${h2('Symbols')}${linkList(symbolLinks)}</section>`),
   jsonLd: [],
   app: false,
   noindex: true,
