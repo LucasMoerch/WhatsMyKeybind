@@ -63,6 +63,10 @@ describe('App', () => {
     expect(screen.getByRole('list', { name: 'Other ways to type ✓' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Copy ✓' })).toBeVisible();
     expect(document.querySelectorAll('[data-state="mark"]')).toHaveLength(0);
+    // Copying is offered for every answer, not only the ones with no key.
+    await user.clear(screen.getByRole('searchbox', { name: 'Find a symbol' }));
+    await user.type(screen.getByRole('searchbox', { name: 'Find a symbol' }), '@');
+    expect(await screen.findByRole('button', { name: 'Copy @' })).toBeVisible();
   });
 
   it('U-LOAD-1 a failed layout fetch shows an error with retry', async () => {

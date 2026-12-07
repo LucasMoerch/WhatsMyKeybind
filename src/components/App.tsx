@@ -8,6 +8,7 @@ import type { KeyboardProfile, Landmarks, Layout, LayoutsIndex, OS, SymbolEntry 
 import { loadLandmarks, loadLayout, loadLayoutsIndex, loadSymbolsIndex } from '../lib/data';
 import { recall, remember, type Detected } from '../lib/remember';
 import { LanguageSelect } from './LanguageSelect';
+import { CopyButton } from './CopyButton';
 import { OtherWays } from './OtherWays';
 import { EnterQuestion } from './EnterPicture';
 import { SymbolShelf } from './SymbolShelf';
@@ -277,6 +278,7 @@ export function App({ page }: { page?: PageSeed } = {}) {
       ) : (
         best?.kind === 'unicode' && current && <OtherWays char={symbol.c} os={current.os} name={symbol.n} />
       )}
+      {symbol && <CopyButton char={symbol.c} />}
       {symbol && layout.status === 'ready' && (
         <div className={`${INTER} flex flex-wrap items-center gap-2 text-sm`}>
           <label htmlFor="try-it">Try it here:</label>

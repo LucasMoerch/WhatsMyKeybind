@@ -123,11 +123,23 @@ const crumbsLd = (items: [string, string][]) => ({
   itemListElement: items.map(([name, href], i) => ({ '@type': 'ListItem', position: i + 1, name, item: absolute(href) })),
 });
 
-const top = (h1: string, lede: string, trail?: [string, string][]) =>
+// Copy buttons that work before the app has loaded, and without it: most people who
+// search for a symbol only want to paste it once. One small inline script per page.
+const copyScript = `<script>document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-copy]');if(!b)return;var s=b.parentNode.querySelector('[data-copied]');var c=b.getAttribute('data-copy');Promise.resolve().then(function(){return navigator.clipboard.writeText(c)}).then(function(){s.textContent='Copied!';setTimeout(function(){s.textContent=''},2500)},function(){s.textContent='Select it and copy: '+c})})</script>`;
+const copyRow = (chars: readonly string[]) =>
+  `<div class="flex flex-wrap items-center gap-3">${chars
+    .map(
+      (c) =>
+        `<button type="button" data-copy="${esc(c)}" class="rounded-lg bg-ink px-5 py-2.5 font-ui text-base font-semibold text-legend hover:bg-mark">Copy ${esc(c)}</button>`,
+    )
+    .join('')}<span data-copied role="status" class="font-hand text-2xl font-bold text-mark"></span></div>${copyScript}`;
+
+const top = (h1: string, lede: string, trail?: [string, string][], copy?: readonly string[]) =>
   `<a href="/" class="block w-fit">${logo.replace('w-[200px] min-[760px]:w-[240px]', 'w-[160px] min-[760px]:w-[190px]')}</a>
         ${trail ? crumbs(trail) : ''}
         <h1 class="m-0 text-3xl font-normal min-[760px]:text-[40px]">${h1}</h1>
-        <p class="m-0 max-w-[70ch] font-ui text-base">${lede}</p>`;
+        <p class="m-0 max-w-[70ch] font-ui text-base">${lede}</p>
+        ${copy?.length ? copyRow(copy) : ''}`;
 
 const section = (inner: string) =>
   `<main class="mx-auto mt-3 max-w-[1400px] px-3 pb-10 font-ui text-ink min-[760px]:mt-7 min-[760px]:px-7"><div class="flex flex-col gap-8 rounded-md border-2 border-ink bg-legend px-5 py-6 min-[760px]:px-12 min-[760px]:py-10">${inner}</div></main>`;
@@ -304,7 +316,7 @@ const waysHtml = (char: string, os: OS) =>
       (w, i) =>
         `<li class="flex items-baseline gap-3"><span class="font-hand text-2xl font-bold text-mark" aria-hidden="true">${i + 1}</span><span><span class="font-fell text-xl">${esc(w.title)}</span><br /><span class="text-sm leading-7">${w.how.map(part).join('')}</span>${w.note ? `<br /><span class="text-xs opacity-80">${esc(w.note)}</span>` : ''}</span></li>`,
     )
-    .join('')}</ol><p class="m-0 mt-3 text-sm">Or copy it from here and paste it: <span class="select-all font-fell text-2xl">${esc(char)}</span></p>`;
+    .join('')}</ol>`;
 
 // One page per symbol: every keyboard in a table.
 const fallbackFor = (s: SymbolPage) =>
@@ -327,7 +339,7 @@ for (const s of SYMBOLS) {
     path: symPath(s),
     title: `How to type ${label(s)} on any keyboard | ${SITE_NAME}`,
     description: clip(`How to type ${s.name} (${s.short}) on Windows, Mac and Linux, for ${KEYBOARDS.length} keyboards from US and UK to German, French and Nordic. Shown on a map of your own keyboard.`),
-    top: top(`How to type ${esc(label(s))}`, `The map below shows the keys for ${esc(s.name)} on your keyboard. The table lists it for every common keyboard.`, trail),
+    top: top(`How to type ${esc(label(s))}`, `The map below shows the keys for ${esc(s.name)} on your keyboard. The table lists it for every common keyboard.`, trail, s.chars),
     bottom: (`
       <section>${h2(`${esc(s.short)} on common keyboards`)}
         <div class="overflow-x-auto"><table class="w-full border-collapse text-sm">${header}<tbody>${rows}</tbody></table></div>
@@ -369,7 +381,7 @@ for (const { k, s } of pairs) {
     path: pagePath(k, s),
     title: `How to type ${label(s)} on ${onA(k)} | ${SITE_NAME}`,
     description: clip(`${quick} Step by step, with the keys shown on a map.`),
-    top: top(`How to type ${esc(label(s))} on ${esc(onA(k))}`, esc(quick), trail),
+    top: top(`How to type ${esc(label(s))} on ${esc(onA(k))}`, esc(quick), trail, s.chars),
     bottom: (`
       ${perOs}
       ${dead ? `<p class="m-0 max-w-[70ch] text-sm">Some of these start with a dead key: the first press shows nothing until you press the next key. That is normal.</p>` : ''}

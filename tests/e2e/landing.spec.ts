@@ -21,6 +21,19 @@ test.describe('prerendered landing pages', () => {
     await expect(page.getByRole('heading', { name: /^Press the key/ })).toHaveCount(0);
   });
 
+  test('the copy button at the top works before and without the app', async ({ browser, browserName }) => {
+    test.skip(browserName !== 'chromium', 'Only Chromium lets a test read the clipboard');
+    const context = await browser.newContext({ javaScriptEnabled: true, permissions: ['clipboard-read', 'clipboard-write'] });
+    const page = await context.newPage();
+    // Block the app itself, so only the page's own little script is left.
+    await page.route('**/assets/*.js', (r) => r.abort());
+    await page.goto('/symbols/em-dash/');
+    await page.locator('[data-copy]').click();
+    await expect(page.locator('[data-copied]')).toHaveText('Copied!');
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('—');
+    await context.close();
+  });
+
   test('home has crawlable links to keyboards and symbols', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('link', { name: 'German', exact: true }).click();
