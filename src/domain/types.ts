@@ -118,41 +118,6 @@ export interface KeyboardProfile {
   modifierSwaps: ModifierSwaps;
 }
 
-export interface ProfilesState {
-  version: 1;
-  activeId: string | null;
-  profiles: KeyboardProfile[];
-}
-
-export const CALIBRATION_STEP_IDS = ['topLeft', 'leftOfZ', 'rightOfP', 'rightOfL'] as const;
-export type CalibrationStepId = (typeof CALIBRATION_STEP_IDS)[number];
-
-export interface CalibrationStep {
-  id: CalibrationStepId;
-  position: Position;
-  prompt: string;
-  optional: boolean;
-}
-
-export interface CalibrationObservation {
-  stepId: CalibrationStepId;
-  code: string;
-  key: string;
-  shiftKey: boolean;
-  skipped: boolean;
-}
-
-export type Mismatch =
-  | { kind: 'macIsoSwap' }
-  | { kind: 'shapeConflict'; expected: PhysicalShape; observed: PhysicalShape }
-  | { kind: 'unreachableKeys'; layoutId: string; codes: string[]; chars: string[] };
-
-export interface CalibrationResult {
-  shape: PhysicalShape;
-  candidates: { id: string; score: number }[];
-  mismatches: Mismatch[];
-}
-
 export interface PhysicalModifier {
   code: ModifierCode | 'Fn';
   role: OsModifierRole | 'capsLock';

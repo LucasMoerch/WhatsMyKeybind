@@ -1,35 +1,66 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App } from '../../src/components/App';
 import { clearDataCache } from '../../src/lib/data';
 import { fixtureFetch } from './fixtures';
 
-const seed = () =>
-  localStorage.setItem(
-    'wmk.profiles.v1',
-    JSON.stringify({
-      version: 1,
-      activeId: 'a',
-      profiles: [
-        { id: 'a', name: 'Wooting on Mac', os: 'macos', physicalShape: 'ansi', formFactor: 'tkl', keycapLayoutId: 'macos-en', osLayoutId: 'macos-da', modifierSwaps: {} },
-      ],
-    }),
-  );
+// A Danish Mac the person picked by hand earlier in this visit, so no detection runs.
+const seed = () => sessionStorage.setItem('wmk.keyboard.v1', JSON.stringify({ os: 'macos', layoutId: 'macos-da', shape: 'iso', how: 'you', wideEnter: false }));
+const steps = (symbol: string) => within(screen.getByRole('list', { name: `How to type ${symbol}` })).getAllByRole('listitem').map((li) => li.textContent);
 
 describe('App', () => {
-  beforeEach(() => clearDataCache());
+  beforeEach(() => {
+    clearDataCache();
+    sessionStorage.clear();
+  });
   afterEach(() => vi.unstubAllGlobals());
 
-  it('resolves @ for the active profile', async () => {
+  it('shows @ as numbered steps that say where each key is, and marks them on the map', async () => {
     seed();
     vi.stubGlobal('fetch', vi.fn(fixtureFetch()));
     const user = userEvent.setup();
     render(<App />);
-    await user.type(await screen.findByRole('searchbox', { name: /find a symbol/i }), '@');
-    await user.click(screen.getByRole('button', { name: /COMMERCIAL AT/i }));
-    const answer = await screen.findByRole('region', { name: /how to type/i });
-    expect(within(answer).getAllByText(/Option/).length).toBeGreaterThan(0);
-    expect(within(answer).getAllByText('\\').length).toBeGreaterThan(0);
+    expect(await screen.findByText('Type a symbol to find it on the map.')).toBeVisible();
+    await user.type(await screen.findByRole('searchbox', { name: 'Find a symbol' }), '@');
+    await screen.findByRole('list', { name: 'How to type @' });
+    const [hold, press] = steps('@');
+    expect(hold).toMatch(/^1Hold Option/);
+    expect(hold).toMatch(/Bottom row/);
+    // On a Danish Mac @ lives on the key at the end of the middle row, not on 2.
+    expect(press).toMatch(/^2Press .*Middle row, far right/);
+    expect(document.querySelectorAll('[data-state="mark"]')).toHaveLength(2);
+    expect(screen.queryByText(/^Or:/)).toBeNull();
+  });
+
+  it('looks a word up by name and offers the other matches', async () => {
+    seed();
+    vi.stubGlobal('fetch', vi.fn(fixtureFetch()));
+    const user = userEvent.setup();
+    render(<App />);
+    await user.type(await screen.findByRole('searchbox', { name: 'Find a symbol' }), 'c');
+    expect(await screen.findByRole('list', { name: /^How to type / })).toBeVisible();
+    await user.type(screen.getByRole('searchbox', { name: 'Find a symbol' }), 'urly');
+    expect(await screen.findByRole('list', { name: 'How to type {' })).toBeVisible();
+  });
+
+  it('a dead key warns that nothing appears after the first part', async () => {
+    seed();
+    vi.stubGlobal('fetch', vi.fn(fixtureFetch()));
+    const user = userEvent.setup();
+    render(<App />);
+    await user.type(await screen.findByRole('searchbox', { name: 'Find a symbol' }), 'ê');
+    await screen.findByRole('list', { name: 'How to type ê' });
+    expect(steps('ê').some((s) => /Nothing appears yet/.test(s ?? ''))).toBe(true);
+  });
+
+  it('a symbol no key types gets plain words and no marks', async () => {
+    seed();
+    vi.stubGlobal('fetch', vi.fn(fixtureFetch()));
+    const user = userEvent.setup();
+    render(<App />);
+    await user.type(await screen.findByRole('searchbox', { name: 'Find a symbol' }), '✓');
+    expect(await screen.findByText(/No key on your keyboard types ✓/)).toBeVisible();
+    expect(document.querySelectorAll('[data-state="mark"]')).toHaveLength(0);
   });
 
   it('U-LOAD-1 a failed layout fetch shows an error with retry', async () => {
@@ -42,7 +73,57 @@ describe('App', () => {
     expect(alert).toHaveTextContent(/could not load/i);
     failing = false;
     await user.click(within(alert).getByRole('button', { name: /retry/i }));
-    expect(await screen.findByRole('searchbox', { name: /find a symbol/i })).toBeInTheDocument();
+    expect(await screen.findByText('Type a symbol to find it on the map.')).toBeVisible();
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('buttons pick a symbol you cannot type, your own letters first, and the full list is grouped', async () => {
+    sessionStorage.setItem('wmk.keyboard.v1', JSON.stringify({ os: 'linux', layoutId: 'linux-dk', shape: 'iso', how: 'you', wideEnter: false }));
+    vi.stubGlobal('fetch', vi.fn(fixtureFetch()));
+    const user = userEvent.setup();
+    render(<App />);
+    const shelf = await screen.findByRole('region', { name: 'Pick a symbol' });
+    const buttons = within(shelf).getAllByRole('button').map((b) => b.textContent);
+    expect(buttons.slice(0, 4)).toEqual(['æ', 'ø', 'å', '@']);
+    await user.click(within(shelf).getByRole('button', { name: '{' }));
+    expect(await screen.findByRole('list', { name: 'How to type {' })).toBeVisible();
+    expect(within(shelf).getByRole('button', { name: '{' })).toHaveAttribute('aria-pressed', 'true');
+
+    await user.click(within(shelf).getByRole('button', { name: /^All \d+ symbols this keyboard can type$/ }));
+    const money = await within(shelf).findByRole('group', { name: 'Money' });
+    await user.click(within(money).getByRole('button', { name: '€' }));
+    expect(await screen.findByRole('list', { name: 'How to type €' })).toBeVisible();
+    // Letters only this keyboard has lead their group too
+    const marked = within(shelf).getByRole('group', { name: 'Letters with marks' });
+    expect(within(marked).getAllByRole('button')[0]).toHaveTextContent('æ');
+  });
+
+  it('after picking a symbol the cursor waits in a field to try it, which says when it is found', async () => {
+    seed();
+    vi.stubGlobal('fetch', vi.fn(fixtureFetch()));
+    const user = userEvent.setup();
+    render(<App />);
+    const shelf = await screen.findByRole('region', { name: 'Pick a symbol' });
+    await user.click(within(shelf).getByRole('button', { name: '@' }));
+    const tryIt = await screen.findByRole('textbox', { name: 'Try it here:' });
+    await waitFor(() => expect(tryIt).toHaveFocus());
+    await user.keyboard('x');
+    expect(screen.queryByText('Found it!')).toBeNull();
+    await user.keyboard('@');
+    expect(screen.getByText('Found it!')).toBeVisible();
+    // A new symbol starts over
+    await user.click(within(shelf).getByRole('button', { name: '$' }));
+    expect(screen.getByRole('textbox', { name: 'Try it here:' })).toHaveValue('');
+  });
+
+  it('typing in the search box keeps the cursor there', async () => {
+    seed();
+    vi.stubGlobal('fetch', vi.fn(fixtureFetch()));
+    const user = userEvent.setup();
+    render(<App />);
+    const search = await screen.findByRole('searchbox', { name: 'Find a symbol' });
+    await user.type(search, '@');
+    await screen.findByRole('textbox', { name: 'Try it here:' });
+    expect(search).toHaveFocus();
   });
 });

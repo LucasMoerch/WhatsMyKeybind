@@ -6,6 +6,11 @@ export interface BoardConfig {
   os: OS;
   shape: PhysicalShape;
   formFactor: FormFactor;
+  /**
+   * An ISO board with a one-row Enter, common on laptops: the key that sits left of
+   * the tall Enter moves up, between Backspace and Enter. Same keys, different spot.
+   */
+  wideEnter?: boolean;
 }
 
 export interface DiagramKey {
@@ -70,7 +75,7 @@ export function codeAt(position: Position, os: OS, shape: PhysicalShape): KeyCod
 
 type KeySpec = [code: KeyCode | null, position: Position | null, w: number];
 
-function mainBlock(shape: PhysicalShape): { row: KeySpec[]; extra?: 'isoEnter' }[] {
+function mainBlock(shape: PhysicalShape, wideEnter = false): { row: KeySpec[]; extra?: 'isoEnter' }[] {
   const e: KeySpec[] = [['', 'E00', 1]];
   for (let i = 1; i <= 12; i++) e.push(['', `E${pad(i)}`, 1]);
   if (shape === 'jis') e.push(['', 'E13', 1], ['Backspace', null, 1]);
@@ -78,12 +83,15 @@ function mainBlock(shape: PhysicalShape): { row: KeySpec[]; extra?: 'isoEnter' }
 
   const d: KeySpec[] = [['Tab', null, 1.5]];
   for (let i = 1; i <= 12; i++) d.push(['', `D${pad(i)}`, 1]);
+  const oneRowEnter = shape === 'ansi' || (shape === 'iso' && wideEnter);
   if (shape === 'ansi') d.push(['', 'D13', 1.5]);
+  // Its code is the same as at C12, so the position name only decides where it is drawn.
+  else if (oneRowEnter) d.push(['', 'C12', 1.5]);
   // ISO and JIS draw the tall Enter separately, starting on this row
 
   const c: KeySpec[] = [['CapsLock', null, 1.75]];
   for (let i = 1; i <= 11; i++) c.push(['', `C${pad(i)}`, 1]);
-  if (shape === 'ansi') c.push(['Enter', null, 2.25]);
+  if (oneRowEnter) c.push(['Enter', null, 2.25]);
   else c.push(['', 'C12', 1]);
 
   const b: KeySpec[] = [];
@@ -117,7 +125,7 @@ function mainBlock(shape: PhysicalShape): { row: KeySpec[]; extra?: 'isoEnter' }
           ['ContextMenu', null, 1.25],
           ['ControlRight', null, 1.25],
         ];
-  return [{ row: e }, { row: d, extra: shape === 'ansi' ? undefined : 'isoEnter' }, { row: c }, { row: b }, { row: a }];
+  return [{ row: e }, { row: d, extra: oneRowEnter ? undefined : 'isoEnter' }, { row: c }, { row: b }, { row: a }];
 }
 
 export function buildKeyboard(cfg: BoardConfig): DiagramKey[] {
@@ -136,7 +144,7 @@ export function buildKeyboard(cfg: BoardConfig): DiagramKey[] {
     }
   }
 
-  mainBlock(cfg.shape).forEach(({ row, extra }, r) => {
+  mainBlock(cfg.shape, cfg.wideEnter).forEach(({ row, extra }, r) => {
     let x = 0;
     const y = top + r;
     for (const [fixed, position, w] of row) {

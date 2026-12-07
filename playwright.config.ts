@@ -15,6 +15,8 @@ export default defineConfig({
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
     { name: 'webkit', use: { ...devices['Desktop Safari'] } },
+    // Lucas uses Zen, which is Firefox underneath.
+    { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
   ],
   webServer: {
     // Tests run against the production build so lazy loading behaves like it will in the wild.

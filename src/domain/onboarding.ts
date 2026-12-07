@@ -117,3 +117,42 @@ export function pickLayout(candidates: readonly string[], os: OS, languages: rea
   if (guess && candidates.includes(guess)) return guess;
   return rankLayouts(candidates, os, languages)[0] ?? null;
 }
+
+export interface ProgressInput {
+  landmarks: Landmarks;
+  os: OS;
+  languages: readonly string[];
+  /** The layout the browser language points at. */
+  guess: string;
+  /** Layouts that fit Chromium's layout map; empty when there is no map. */
+  mapped: readonly string[];
+  answers: readonly KeyAnswer[];
+  /** Keys the person could not find. */
+  skipped?: readonly string[];
+  gaveUp?: boolean;
+}
+
+export interface Progress {
+  /** The next key to ask about, or null when asking more would not help. */
+  question: KeyQuestion | null;
+  /** The layout to use if we stop here. */
+  pick: string;
+  how: 'map' | 'keys' | 'language';
+  /** Layouts that still fit everything seen. */
+  candidates: string[];
+}
+
+/** Where the first-visit setup stands, worked out from scratch from what we know so far. */
+export function progress({ landmarks, os, languages, guess, mapped, answers, skipped = [], gaveUp = false }: ProgressInput): Progress {
+  let candidates = startingCandidates(landmarks, os, mapped);
+  for (const a of answers) candidates = narrow(candidates, landmarks, a) ?? candidates;
+  // When the layout map and the browser language agree, there is nothing worth asking.
+  const agreed = answers.length === 0 && mapped.includes(guess);
+  const asked = [...answers.map((a) => a.code), ...skipped];
+  return {
+    question: gaveUp || agreed ? null : nextKeyQuestion(candidates, landmarks, asked, guess),
+    pick: pickLayout(candidates, os, languages, guess) ?? guess,
+    how: answers.length ? 'keys' : mapped.length ? 'map' : 'language',
+    candidates,
+  };
+}

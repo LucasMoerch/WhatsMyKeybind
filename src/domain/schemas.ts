@@ -1,8 +1,7 @@
 // Zod schemas for everything that crosses a trust boundary: generated data files,
-// localStorage, URL hashes and imported JSON. zod/mini keeps the client bundle small.
+// nothing else reaches the app from outside. zod/mini keeps the client bundle small.
 import * as z from 'zod/mini';
 import {
-  CALIBRATION_STEP_IDS,
   CATEGORIES,
   FORM_FACTORS,
   LAYERS,
@@ -10,13 +9,10 @@ import {
   MODIFIER_ROLES,
   OSES,
   SHAPES,
-  type CalibrationObservation,
-  type CalibrationStep,
   type KeyboardProfile,
   type Landmarks,
   type Layout,
   type LayoutsIndex,
-  type ProfilesState,
   type SymbolsIndex,
 } from './types';
 
@@ -93,31 +89,6 @@ export const KeyboardProfileSchema = z.strictObject({
   modifierSwaps: ModifierSwapsSchema,
 });
 
-export const ProfilesStateSchema = z
-  .strictObject({
-    version: z.literal(1),
-    activeId: z.nullable(z.string()),
-    profiles: z.array(KeyboardProfileSchema).check(z.maxLength(50)),
-  })
-  .check(
-    z.refine((s) => new Set(s.profiles.map((p) => p.id)).size === s.profiles.length, 'profile ids must be unique'),
-  );
-
-export const CalibrationStepSchema = z.strictObject({
-  id: z.enum(CALIBRATION_STEP_IDS),
-  position: z.string().check(z.regex(/^[A-E][0-9]{2}$/)),
-  prompt: nonEmpty,
-  optional: z.boolean(),
-});
-
-export const CalibrationObservationSchema = z.strictObject({
-  stepId: z.enum(CALIBRATION_STEP_IDS),
-  code: z.string(),
-  key: z.string(),
-  shiftKey: z.boolean(),
-  skipped: z.boolean(),
-});
-
 // Compile-time guard: if a schema and its hand-written type drift apart, typecheck fails.
 type Equals<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 type Assert<T extends true> = T;
@@ -127,7 +98,4 @@ export type SchemaTypeChecks = [
   Assert<Equals<z.infer<typeof SymbolsIndexSchema>, SymbolsIndex>>,
   Assert<Equals<z.infer<typeof LandmarksSchema>, Landmarks>>,
   Assert<Equals<z.infer<typeof KeyboardProfileSchema>, KeyboardProfile>>,
-  Assert<Equals<z.infer<typeof ProfilesStateSchema>, ProfilesState>>,
-  Assert<Equals<z.infer<typeof CalibrationStepSchema>, CalibrationStep>>,
-  Assert<Equals<z.infer<typeof CalibrationObservationSchema>, CalibrationObservation>>,
 ];

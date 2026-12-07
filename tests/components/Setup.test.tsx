@@ -2,130 +2,212 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { App } from '../../src/components/App';
 import { clearDataCache } from '../../src/lib/data';
+import { layout } from '../helpers';
 import { fixtureFetch } from './fixtures';
 
-const stored = () => JSON.parse(localStorage.getItem('wmk.profiles.v1') ?? '{}');
-const switcher = () => screen.getByRole('radiogroup', { name: 'Active keyboard' });
+const remembered = () => JSON.parse(sessionStorage.getItem('wmk.keyboard.v1') ?? 'null');
+const keyboardName = () => screen.findByTestId('keyboard-name');
+/** The last setup question on ISO keyboards; the tall Enter is the common one. */
+const answerEnter = async (wide = false) => fireEvent.click(await screen.findByRole('button', { name: wide ? 'Wide, one row' : 'Tall, two rows' }));
 
-async function skipQuestions() {
-  fireEvent.click(await screen.findByRole('button', { name: 'Skip and guess' }));
+function withLayoutMap(id: string) {
+  const map = new Map<string, string>();
+  for (const [code, entry] of Object.entries(layout(id).keys)) if (typeof entry.normal === 'string') map.set(code, entry.normal);
+  Object.defineProperty(navigator, 'keyboard', { value: { getLayoutMap: () => Promise.resolve(map) }, configurable: true });
 }
 
-describe('zero-input setup and keyboard profiles', () => {
+function onLinux() {
+  Object.defineProperty(navigator, 'userAgent', { value: 'Mozilla/5.0 (X11; Linux x86_64) Firefox/140.0', configurable: true });
+}
+
+describe('detecting the keyboard', () => {
   beforeEach(() => {
     clearDataCache();
+    sessionStorage.clear();
     vi.stubGlobal('fetch', vi.fn(fixtureFetch()));
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    Reflect.deleteProperty(navigator, 'keyboard');
+    Reflect.deleteProperty(navigator, 'userAgent');
+  });
+
+  it('U-DET-1 with a layout map (Chromium) nothing is asked and nothing is saved', async () => {
+    withLayoutMap('windows-da');
+    render(<App />);
+    // No browser can see the Enter key, so that is the one thing asked, by picture.
+    expect(await screen.findByRole('heading', { name: 'Which one looks like yours?' })).toBeVisible();
+    expect(screen.queryByRole('heading', { name: /^Press / })).toBeNull();
+    expect(remembered()).toBeNull();
+    await answerEnter(true);
+    expect(await keyboardName()).toHaveTextContent('Danish keyboard on Windows.');
+    expect(document.querySelector('[data-code="Enter"]')?.getAttribute('data-state')).toBe('none');
+    // The answer is kept for this visit so a reload does not ask again.
+    expect(remembered()).toMatchObject({ layoutId: 'windows-da', wideEnter: true });
+  });
+
+  it('U-DET-1b pressing 2 answers the Enter question, by the key and not the character', async () => {
+    withLayoutMap('windows-da');
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Which one looks like yours?' });
+    // On a French keyboard this key types é without Shift; it is still the 2 key.
+    fireEvent.keyDown(window, { code: 'Digit2', key: 'é' });
+    expect(await keyboardName()).toHaveTextContent('Danish keyboard on Windows.');
+    expect(remembered()).toMatchObject({ wideEnter: true });
+  });
+
+  it('U-DET-2 without a layout map it asks clues, one at a time, and keeps the answer for this visit', async () => {
+    onLinux();
+    const { unmount } = render(<App />);
+    const heading = await screen.findByRole('heading', { name: /^Press / });
+    expect(heading).toHaveTextContent('Press the key just right of L');
+    expect(screen.getByText(/Clue 1/)).toBeVisible();
+    expect(screen.getByTestId('onboard-why')).toHaveTextContent('Nothing is saved.');
+    // The key it asks about is the one marked on the map.
+    expect(document.querySelector('[data-code="Semicolon"] path')?.getAttribute('fill')).toBe('#F2C9BF');
+    // AltGr presses must not throw it off (Linux reports altKey false here)
+    fireEvent.keyDown(window, { code: 'Digit2', key: '@', modifierAltGraph: true });
+    expect(screen.getByRole('alert')).toHaveTextContent(/AltGr/);
+    // On a Danish layout the key right of L types æ
+    fireEvent.keyDown(window, { code: 'Semicolon', key: 'æ' });
+    await answerEnter();
+
+    expect(await keyboardName()).toHaveTextContent('Danish keyboard on Linux.');
+    expect(remembered()).toMatchObject({ os: 'linux', layoutId: 'linux-dk', how: 'keys' });
+
+    // A reload in the same visit does not ask again.
+    unmount();
+    const user = userEvent.setup();
+    render(<App />);
+    expect(await keyboardName()).toHaveTextContent('Danish keyboard on Linux.');
+    expect(screen.queryByRole('heading', { name: /^Press / })).toBeNull();
+
+    // @ on Linux Danish is AltGr + 2, named the Linux way, with where AltGr is.
+    await user.type(await screen.findByRole('searchbox', { name: 'Find a symbol' }), '@');
+    const steps = within(await screen.findByRole('list', { name: 'How to type @' })).getAllByRole('listitem');
+    expect(steps.map((s) => s.textContent)).toEqual([expect.stringMatching(/^1Hold AltGrBottom row, just right of the space bar/), expect.stringMatching(/^2Press 2Top row/)]);
+  });
+
+  it('U-DET-2b every press on a clue gets an answer on screen, even the ones it cannot use', async () => {
+    onLinux();
+    render(<App />);
+    await screen.findByRole('heading', { name: /^Press / });
+    fireEvent.keyDown(window, { code: 'Semicolon', key: 'æ', ctrlKey: true });
+    expect(screen.getByRole('alert')).toHaveTextContent('another key held');
+    fireEvent.keyDown(window, { code: 'Semicolon', key: 'Process' });
+    expect(screen.getByRole('alert')).toHaveTextContent('input method');
+    fireEvent.keyDown(window, { code: 'F5', key: 'F5' });
+    expect(screen.getByRole('alert')).toHaveTextContent('not the one marked on the map');
+    expect(screen.getByTestId('heard')).toHaveTextContent('Heard F5');
+  });
+
+  it('U-DET-2c says so when the page does not have the keyboard', async () => {
+    onLinux();
+    render(<App />);
+    await screen.findByRole('heading', { name: /^Press / });
+    fireEvent.blur(window);
+    expect(await screen.findByText('Click anywhere on this page first, then press the key.')).toBeVisible();
+    fireEvent.focus(window);
+    await waitFor(() => expect(screen.queryByText(/Click anywhere/)).toBeNull());
+  });
+
+  it('U-DET-3 "Wrong map?" picks the computer and the language in plain words', async () => {
+    const user = userEvent.setup();
+    withLayoutMap('windows-da');
+    render(<App />);
+    await answerEnter();
+    await keyboardName();
+    await user.click(screen.getByRole('button', { name: 'Wrong map?' }));
+    const chooser = await screen.findByRole('region', { name: 'Which map is yours?' });
+    const computer = within(chooser).getByRole('group', { name: 'Your computer' });
+    expect(within(computer).getByRole('button', { name: 'Windows' })).toHaveAttribute('aria-pressed', 'true');
+    const language = within(chooser).getByRole('group', { name: 'Language printed on your keys' });
+    expect(within(language).getByRole('button', { name: 'Danish' })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(within(computer).getByRole('button', { name: 'Mac' }));
+    // Still Danish, now the Mac version of it.
+    expect(within(language).getByRole('button', { name: 'Danish' })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(within(chooser).getByRole('button', { name: 'Use this map' }));
+    expect(await keyboardName()).toHaveTextContent('Danish keyboard on Mac.');
+    expect(remembered()).toMatchObject({ os: 'macos', layoutId: 'macos-da', how: 'you' });
+
+    // A Danish board can have its Enter on one row; that moves a key on the map.
+    await user.click(screen.getByRole('button', { name: 'Wrong map?' }));
+    const enter = await screen.findByRole('group', { name: 'Your Enter key' });
+    expect(within(enter).getByRole('button', { name: /Tall, two rows/ })).toHaveAttribute('aria-pressed', 'true');
+    // 2 picks the wide one here too, as on the setup question
+    fireEvent.keyDown(window, { code: 'Numpad2', key: '2' });
+    expect(within(enter).getByRole('button', { name: /Wide, one row/ })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(screen.getByRole('button', { name: 'Use this map' }));
+    expect(remembered()).toMatchObject({ layoutId: 'macos-da', wideEnter: true });
+    expect(document.querySelector('[data-code="Enter"]')?.querySelector('path')?.getAttribute('d')).not.toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Wrong map?' }));
+    await user.click(await screen.findByRole('button', { name: 'English (US)' }));
+    await user.click(screen.getByRole('button', { name: 'Use this map' }));
+    expect(await keyboardName()).toHaveTextContent('English (US) keyboard on Mac.');
+  });
+
+  it('U-DET-4 "Skip, I\'ll pick from a list" opens the chooser on the best guess', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: "Skip, I'll pick from a list" }));
+    const chooser = await screen.findByRole('region', { name: 'Which map is yours?' });
+    expect(within(chooser).getByRole('button', { name: 'English (US)' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('U-LEARN-1 a skipped guess is switched when typing contradicts it, with undo', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: "Skip, I'll pick from a list" }));
+    await user.click(await screen.findByRole('button', { name: 'Back' }));
+    expect(await keyboardName()).toHaveTextContent('English (US) keyboard on Windows.');
+    // The key right of L types æ: that is a Danish layout, whatever the browser language says.
+    fireEvent.keyDown(window, { code: 'Semicolon', key: 'æ' });
+    await waitFor(() => expect(screen.getByTestId('keyboard-name')).toHaveTextContent('Danish keyboard on Windows.'));
+    const notice = screen.getAllByRole('status').find((s) => /matches a Danish keyboard/.test(s.textContent ?? ''));
+    if (!notice) throw new Error('no notice');
+    await user.click(within(notice).getByRole('button', { name: 'Undo' }));
+    expect(screen.getByTestId('keyboard-name')).toHaveTextContent('English (US) keyboard on Windows.');
+  });
+
+  it('U-LEARN-2 the key only ISO boards have puts it on the map', async () => {
+    withLayoutMap('windows-en');
+    render(<App />);
+    await keyboardName();
+    expect(document.querySelector('[data-code="IntlBackslash"]')).toBeNull();
+    fireEvent.keyDown(window, { code: 'IntlBackslash', key: '\\' });
+    await waitFor(() => expect(document.querySelector('[data-code="IntlBackslash"]')).not.toBeNull());
+  });
+
+  it('cleans up what the old profile-based versions saved', async () => {
+    localStorage.setItem('wmk.profiles.v1', '{"version":1}');
+    localStorage.setItem('wmk.keyboard.v1', '{}');
+    withLayoutMap('windows-da');
+    render(<App />);
+    await answerEnter();
+    await keyboardName();
+    expect(localStorage.getItem('wmk.profiles.v1')).toBeNull();
+    expect(localStorage.getItem('wmk.keyboard.v1')).toBeNull();
+  });
+});
+
+describe('on a phone', () => {
+  beforeEach(() => {
+    clearDataCache();
+    sessionStorage.clear();
+    vi.stubGlobal('fetch', vi.fn(fixtureFetch()));
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: true, media: q, addEventListener() {}, removeEventListener() {} }));
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it('U-PROF-0 a first visit asks one quick question at a time and sets up this computer', async () => {
+  it('asks nothing, never guesses a phone keyboard, and shows the two pickers', async () => {
     const user = userEvent.setup();
     render(<App />);
-    expect(await screen.findByRole('heading', { name: 'Which computer is this?' })).toBeVisible();
-    // Nothing is saved until the questions are answered
-    expect(stored().profiles ?? []).toHaveLength(0);
-    await user.click(within(screen.getByRole('group', { name: 'Operating system' })).getByRole('button', { name: /Linux/ }));
-
-    // One key press: on a Danish layout the key right of L types æ
-    expect(await screen.findByRole('heading', { name: /^Press / })).toBeVisible();
-    fireEvent.keyDown(window, { code: 'Semicolon', key: 'æ' });
-
-    expect(await screen.findByRole('heading', { name: 'Is there a key between left Shift and Z?' })).toBeVisible();
-    expect(screen.getByTestId('onboard-layout')).toHaveTextContent('Danish');
-    await user.click(within(screen.getByRole('group', { name: 'Physical shape' })).getByRole('button', { name: /^Yes/ }));
-
-    expect(await within(switcher()).findByRole('radio', { name: 'This computer' })).toBeChecked();
-    expect(stored().profiles).toEqual([expect.objectContaining({ os: 'linux', osLayoutId: 'linux-dk', keycapLayoutId: 'linux-dk', physicalShape: 'iso' })]);
-    expect(screen.getByTestId('layout-status')).toHaveTextContent(/from your answers/i);
-  });
-
-  it('U-PROF-3 regression: an old silent US guess is asked again, and Linux Danish @ becomes AltGr + 2', async () => {
-    const user = userEvent.setup();
-    const old = { id: 'p1', name: 'This computer', os: 'linux', osLayoutId: 'linux-us', keycapLayoutId: 'linux-us', physicalShape: 'ansi', formFactor: 'tkl', modifierSwaps: {} };
-    localStorage.setItem('wmk.profiles.v1', JSON.stringify({ version: 1, activeId: 'p1', profiles: [old] }));
-    render(<App />);
-    await user.click(within(await screen.findByRole('group', { name: 'Operating system' })).getByRole('button', { name: /Linux/ }));
-    await screen.findByRole('heading', { name: /^Press / });
-    // AltGr presses must not throw the guess off (Linux reports altKey false here)
-    fireEvent.keyDown(window, { code: 'Digit2', key: '@', modifierAltGraph: true });
-    expect(screen.getByRole('alert')).toHaveTextContent(/AltGr/);
-    fireEvent.keyDown(window, { code: 'Semicolon', key: 'æ' });
-    await user.click(within(await screen.findByRole('group', { name: 'Physical shape' })).getByRole('button', { name: /^Yes/ }));
-    expect(stored().profiles).toEqual([expect.objectContaining({ id: 'p1', osLayoutId: 'linux-dk' })]);
-
-    await user.type(await screen.findByRole('searchbox', { name: 'Find a symbol' }), 'snabel');
-    await user.click(within(screen.getByRole('list', { name: 'Search results' })).getByRole('button', { name: /COMMERCIAL AT/ }));
-    const best = within(await screen.findByRole('region', { name: /how to type/i })).getAllByRole('listitem')[0];
-    if (!best) throw new Error('no answer');
-    expect(Array.from(best.querySelectorAll('kbd')).map((k) => k.textContent)).toEqual(['AltGr', '2']);
-  });
-
-  it('U-PROF-1 adding a keyboard takes a name and a few taps, and makes it active', async () => {
-    const user = userEvent.setup();
-    render(<App />);
-    await skipQuestions();
-    await within(await screen.findByRole('radiogroup', { name: 'Active keyboard' })).findByRole('radio', { name: 'This computer' });
-    await user.click(screen.getByRole('button', { name: /add keyboard/i }));
-    const form = await screen.findByRole('form', { name: 'Keyboard profile' });
-    await user.clear(within(form).getByLabelText('Name'));
-    await user.type(within(form).getByLabelText('Name'), 'Wooting 60HE US ANSI');
-    await user.click(within(form).getByRole('radio', { name: 'macOS' }));
-    await user.selectOptions(within(form).getByLabelText('OS input source'), 'macos-da');
-    await user.click(within(form).getByRole('radio', { name: 'No (ANSI)' }));
-    await user.click(within(form).getByRole('radio', { name: 'No (60%)' }));
-    await user.click(within(form).getByLabelText(/printed keys match/i));
-    await user.selectOptions(within(form).getByLabelText('Printed keycaps'), 'macos-en');
-    await user.click(within(form).getByRole('button', { name: 'Add keyboard' }));
-
-    expect(within(switcher()).getByRole('radio', { name: 'Wooting 60HE US ANSI' })).toBeChecked();
-    const p = stored().profiles.find((x: { name: string }) => x.name === 'Wooting 60HE US ANSI');
-    expect(p).toMatchObject({ os: 'macos', osLayoutId: 'macos-da', keycapLayoutId: 'macos-en', physicalShape: 'ansi', formFactor: '60' });
-
-    await user.click(within(switcher()).getByRole('radio', { name: 'This computer' }));
-    expect(stored().activeId).not.toBe(p.id);
-  });
-
-  it('U-PROF-2 adjust, duplicate and delete', async () => {
-    const user = userEvent.setup();
-    render(<App />);
-    await skipQuestions();
-    await within(await screen.findByRole('radiogroup', { name: 'Active keyboard' })).findByRole('radio', { name: 'This computer' });
-    await user.click(screen.getByRole('button', { name: /adjust this computer/i }));
-    let form = await screen.findByRole('form', { name: 'Keyboard profile' });
-    // edits apply immediately, no save button
-    await user.click(within(form).getByRole('radio', { name: 'Yes (ISO)' }));
-    expect(stored().profiles[0].physicalShape).toBe('iso');
-    await user.click(within(form).getByRole('button', { name: 'Duplicate' }));
-    expect(within(switcher()).getAllByRole('radio').map((r) => r.textContent)).toEqual(['This computer', 'This computer (copy)']);
-
-    await user.click(screen.getByRole('button', { name: /adjust this computer \(copy\)/i }));
-    form = await screen.findByRole('form', { name: 'Keyboard profile' });
-    await user.click(within(form).getByRole('button', { name: 'Delete' }));
-    await user.click(within(form).getByRole('button', { name: 'Confirm delete' }));
-    expect(within(switcher()).getAllByRole('radio').map((r) => r.textContent)).toEqual(['This computer']);
-  });
-
-  it('U-LEARN-1 switches the guessed layout when typing contradicts it, with undo', async () => {
-    const user = userEvent.setup();
-    render(<App />);
-    await skipQuestions();
-    await within(await screen.findByRole('radiogroup', { name: 'Active keyboard' })).findByRole('radio', { name: 'This computer' });
-    expect(stored().profiles[0].osLayoutId).toBe('windows-en');
-    // The key right of L types æ: that is a Danish layout, whatever the browser language says.
-    fireEvent.keyDown(window, { code: 'Semicolon', key: 'æ' });
-    await waitFor(() => expect(stored().profiles[0].osLayoutId).toBe('windows-da'));
-    const notice = screen.getAllByRole('status').find((s) => /matches Danish/.test(s.textContent ?? ''));
-    if (!notice) throw new Error('no notice');
-    expect(notice).toHaveTextContent(/matches Danish/);
-    await user.click(within(notice).getByRole('button', { name: 'Undo' }));
-    expect(stored().profiles[0].osLayoutId).toBe('windows-en');
-  });
-
-  it('U-LEARN-2 learns ISO from a key only ISO boards have', async () => {
-    render(<App />);
-    await skipQuestions();
-    await within(await screen.findByRole('radiogroup', { name: 'Active keyboard' })).findByRole('radio', { name: 'This computer' });
-    fireEvent.keyDown(window, { code: 'IntlBackslash', key: '<' });
-    await waitFor(() => expect(stored().profiles[0].physicalShape).toBe('iso'));
+    const computer = await screen.findByRole('combobox', { name: 'Computer' });
+    expect(computer).toHaveValue('windows');
+    expect(screen.queryByRole('heading', { name: /^Press / })).toBeNull();
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Keyboard language' }), 'windows-da');
+    await user.selectOptions(computer, 'macos');
+    expect(screen.getByRole('combobox', { name: 'Keyboard language' })).toHaveValue('macos-da');
   });
 });

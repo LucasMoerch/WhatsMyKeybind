@@ -1,51 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
 
-interface NewProfile {
-  name: string;
-  os: 'macos' | 'windows' | 'linux';
-  osLayout: string;
-  keycaps?: string;
-  shape: 'ansi' | 'iso' | 'jis';
-  size: '60' | 'tkl';
-}
-
-const OS = { macos: 'macOS', windows: 'Windows', linux: 'Linux' };
-const SHAPE = { ansi: 'No (ANSI)', iso: 'Yes (ISO)', jis: 'Japanese (JIS)' };
-const SIZE = { tkl: 'Yes (TKL or full)', '60': 'No (60%)' };
-
-async function addKeyboard(page: Page, p: NewProfile) {
-  await page.getByRole('button', { name: '+ Add keyboard' }).click();
-  const form = page.getByRole('form', { name: 'Keyboard profile' });
-  await form.getByLabel('Name', { exact: true }).fill(p.name);
-  await form.getByRole('radio', { name: OS[p.os] }).click();
-  await form.getByLabel('OS input source', { exact: true }).selectOption(p.osLayout);
-  if (p.keycaps && p.keycaps !== p.osLayout) {
-    await form.getByLabel(/printed keys match/i).uncheck();
-    await form.getByLabel('Printed keycaps', { exact: true }).selectOption(p.keycaps);
-  }
-  await form.getByRole('radio', { name: SHAPE[p.shape] }).click();
-  await form.getByRole('radio', { name: SIZE[p.size] }).click();
-  await form.getByRole('button', { name: 'Add keyboard' }).click();
-  await expect(form).toBeHidden();
-  await expect(keyboard(page, p.name)).toHaveAttribute('aria-checked', 'true');
-}
-
-const keyboard = (page: Page, name: string) => page.getByRole('radiogroup', { name: 'Active keyboard' }).getByRole('radio', { name, exact: true });
-
-async function lookUp(page: Page, query: string, name: RegExp) {
+async function lookUp(page: Page, query: string) {
   await page.getByRole('searchbox', { name: 'Find a symbol' }).fill(query);
-  await page.getByRole('list', { name: 'Search results' }).getByRole('button', { name }).first().click();
 }
 
-const best = (page: Page) => page.getByRole('region', { name: /how to type/i }).getByRole('listitem').first();
+const steps = (page: Page) => page.getByRole('list', { name: /^How to type / }).getByRole('listitem');
 const key = (page: Page, code: string) => page.locator(`svg [data-code="${code}"]`);
-
-test.beforeEach(async ({ page }, info) => {
-  await page.goto('/');
-  if (info.title.startsWith('E-0')) return;
-  await page.getByRole('button', { name: 'Skip and guess' }).click();
-  await expect(keyboard(page, 'This computer')).toBeVisible();
-});
+const keyboardName = (page: Page) => page.getByTestId('keyboard-name');
 
 const press = (page: Page, code: string, key: string, altGraph = false) =>
   page.evaluate(([c, k, g]) => {
@@ -53,146 +14,126 @@ const press = (page: Page, code: string, key: string, altGraph = false) =>
     for (const type of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(type, { code: c, key: k, bubbles: true, cancelable: true, modifierAltGraph: g } as KeyboardEventInit));
   }, [code, key, altGraph] as const);
 
-test('E-0 first visit asks one question at a time, and Linux Danish gets @ on AltGr + 2', async ({ page }) => {
-  await expect(page.getByRole('heading', { name: 'Which computer is this?' })).toBeVisible();
-  await page.getByRole('group', { name: 'Operating system' }).getByRole('button', { name: /Linux/ }).click();
+/** Pick a keyboard by hand, the way a person would if detection got it wrong. */
+async function pickMap(page: Page, computer: 'Mac' | 'Windows' | 'Linux', language: string) {
+  const skip = page.getByRole('button', { name: "Skip, I'll pick from a list" });
+  const wrong = page.getByRole('button', { name: 'Wrong map?' });
+  await expect(skip.or(wrong)).toBeVisible();
+  await (await skip.isVisible() ? skip : wrong).click();
+  const chooser = page.getByRole('region', { name: 'Which map is yours?' });
+  await chooser.getByRole('group', { name: 'Your computer' }).getByRole('button', { name: computer }).click();
+  const common = chooser.getByRole('group', { name: 'Language printed on your keys' }).getByRole('button', { name: language, exact: true });
+  if (await common.count()) await common.click();
+  else {
+    await chooser.getByRole('button', { name: 'More…' }).click();
+    await chooser.getByLabel('Keyboard language').selectOption(language);
+  }
+  await chooser.getByRole('button', { name: 'Use this map' }).click();
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('/');
+});
+
+test.describe('on Linux', () => {
+  test.use({ userAgent: 'Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0' });
+
+  test('E-0 without a layout map, the clues find Linux Danish and @ is AltGr + 2', async ({ page }) => {
+    // Headless Chromium returns an empty layout map and WebKit has none, so both ask.
+    await expect(page.getByRole('heading', { name: 'Press the key just right of P' })).toBeVisible();
+    await expect(key(page, 'BracketLeft').locator('path').first()).toHaveAttribute('fill', '#F2C9BF');
+    // An English browser on a Danish layout. An AltGr press is set aside, not counted.
+    await press(page, 'Digit2', '@', true);
+    await expect(page.getByRole('alert')).toContainText('AltGr');
+    await press(page, 'BracketLeft', 'å');
+    await expect(page.getByText(/Clue 2/)).toBeVisible();
+    await press(page, 'Semicolon', 'æ');
+    // The one thing no browser can see, asked by picture, answered here with a real press of 1
+    await expect(page.getByRole('heading', { name: 'Which one looks like yours?' })).toBeVisible();
+    await page.keyboard.press('Digit1');
+
+    await expect(keyboardName(page)).toHaveText('Danish keyboard on Linux.');
+    // Picked from the buttons, the way someone who can't type @ would.
+    const shelf = page.getByRole('region', { name: 'Pick a symbol' });
+    await expect(shelf.getByRole('button').first()).toHaveText('æ');
+    await shelf.getByRole('button', { name: '@', exact: true }).click();
+    await expect(page.getByRole('textbox', { name: 'Try it here:' })).toBeFocused();
+    await expect(steps(page)).toHaveText([/^1Hold AltGrBottom row, just right of the space bar/, /^2Press 2Top row, third from the left/]);
+    await expect(key(page, 'AltRight')).toHaveAttribute('data-state', 'mark');
+    await expect(key(page, 'Digit2')).toHaveAttribute('data-state', 'mark');
+    // ~ is an accent key on Danish: AltGr + ¨, then the space bar
+    await lookUp(page, '~');
+    await expect(steps(page)).toHaveText([/^1Hold AltGr/, /^2Press ¨.*Nothing appears yet/, /^3Press the space bar/]);
+    // Kept for the rest of the visit, so a reload does not ask again
+    await page.reload();
+    await expect(keyboardName(page)).toHaveText('Danish keyboard on Linux.');
+    await expect(page.getByRole('heading', { name: /^Press / })).toHaveCount(0);
+  });
+});
+
+test('E-0c "Not sure?" asks the clues even when the browser read the layout', async ({ page }) => {
+  await pickMap(page, 'Linux', 'English (US)');
+  await page.getByRole('button', { name: 'Wrong map?' }).click();
+  await page.getByRole('button', { name: /Not sure\? Find it with a few key presses/ }).click();
   await expect(page.getByRole('heading', { name: /^Press / })).toBeVisible();
-  // An English browser on a Danish layout. An AltGr press is set aside, not counted.
-  await press(page, 'Digit2', '@', true);
-  await expect(page.getByRole('alert')).toContainText('AltGr');
-  await press(page, 'BracketLeft', 'å');
-  await press(page, 'Semicolon', 'æ');
-  await expect(page.getByTestId('onboard-layout')).toContainText('Danish');
-  await page.getByRole('group', { name: 'Physical shape' }).getByRole('button', { name: /^Yes/ }).click();
+  // A real press of the key, not a made-up event
+  await page.keyboard.press('BracketLeft');
+  await expect(page.getByTestId('heard')).toContainText('Heard');
+});
 
-  await expect(keyboard(page, 'This computer')).toHaveAttribute('aria-checked', 'true');
-  await page.getByRole('button', { name: /^@ COMMERCIAL AT/ }).click();
-  await expect(best(page).locator('kbd')).toHaveText(['AltGr', '2']);
-  await expect(key(page, 'Digit2')).toHaveAttribute('data-state', 'target');
-  // A reload does not ask again
+test('E-0b with a layout map, the first visit asks nothing', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Only Chromium has navigator.keyboard, and this map is a Linux one');
+  // What Chromium on Linux returns for Danish, trimmed to the keys that tell layouts apart.
+  await page.addInitScript(() => {
+    const letters = 'abcdefghijklmnopqrstuvwxyz'.split('').map((c) => [`Key${c.toUpperCase()}`, c]);
+    const digits = '0123456789'.split('').map((d) => [`Digit${d}`, d]);
+    const rest = { Backquote: '½', Minus: '+', BracketLeft: 'å', BracketRight: '¨', Semicolon: 'æ', Quote: 'ø', Backslash: "'", IntlBackslash: '<', Comma: ',', Period: '.', Slash: '-' };
+    const map = new Map([...letters, ...digits, ...Object.entries(rest)] as [string, string][]);
+    Object.defineProperty(navigator, 'keyboard', { value: { getLayoutMap: () => Promise.resolve(map) }, configurable: true });
+  });
   await page.reload();
-  await expect(keyboard(page, 'This computer')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Which computer is this?' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Which one looks like yours?' })).toBeVisible();
+  await page.getByRole('button', { name: 'Wide, one row' }).click();
+  // Playwright's desktop Chrome claims to be Windows, so only the layout is checked here.
+  await expect(keyboardName(page)).toContainText('Danish keyboard');
+  await expect(page.getByRole('heading', { name: /^Press / })).toHaveCount(0);
+  // No jargon on the page
+  await expect(page.getByText(/\b(ISO|ANSI|TKL|keycaps?|profile|OS)\b/i)).toHaveCount(0);
 });
 
-test('E-1 two profiles, switching updates the @ keybind', async ({ page }) => {
-  await addKeyboard(page, { name: 'MacBook Built-in Danish ISO', os: 'macos', osLayout: 'macos-da', shape: 'iso', size: 'tkl' });
-  await addKeyboard(page, { name: 'Wooting 60HE US ANSI', os: 'macos', osLayout: 'macos-da', keycaps: 'macos-en', shape: 'ansi', size: '60' });
-
-  await lookUp(page, '@', /COMMERCIAL AT/);
-  // US keycaps: the key that types @ under Apple Danish is printed "\"
-  await expect(best(page).locator('kbd')).toHaveText(['Option', '\\']);
-  await expect(key(page, 'Backslash')).toHaveAttribute('data-state', 'target');
-  await expect(key(page, 'AltLeft')).toHaveAttribute('data-state', 'modifier');
-
-  await keyboard(page, 'MacBook Built-in Danish ISO').click();
-  // Danish keycaps print ' on the same key
-  await expect(best(page).locator('kbd')).toHaveText(['Option', "'"]);
-
-  await addKeyboard(page, { name: 'Office PC', os: 'windows', osLayout: 'windows-en', shape: 'ansi', size: 'tkl' });
-  await expect(best(page).locator('kbd')).toHaveText(['Shift', '2']);
-});
-
-test('E-2 diagram switches ANSI, ISO, JIS and 60%, TKL', async ({ page }) => {
-  await addKeyboard(page, { name: 'Board', os: 'windows', osLayout: 'windows-en', shape: 'ansi', size: 'tkl' });
-  const shape = page.getByRole('radiogroup', { name: 'Shape' });
-  const size = page.getByRole('radiogroup', { name: 'Diagram size' });
+test('E-1 "Wrong map?" switches the keyboard and the answer follows', async ({ page }) => {
+  await pickMap(page, 'Mac', 'Danish');
+  await expect(keyboardName(page)).toHaveText('Danish keyboard on Mac.');
+  await lookUp(page, '@');
+  await expect(steps(page)).toHaveText([/^1Hold Option/, /^2Press '/]);
+  await pickMap(page, 'Windows', 'English (US)');
+  await expect(keyboardName(page)).toHaveText('English (US) keyboard on Windows.');
+  await expect(steps(page)).toHaveText([/^1Hold Shift/, /^2Press 2/]);
   await expect(key(page, 'IntlBackslash')).toHaveCount(0);
-  await expect(key(page, 'F1')).toHaveCount(1);
-  await shape.getByRole('radio', { name: 'ISO' }).click();
-  await expect(key(page, 'IntlBackslash')).toHaveCount(1);
-  await shape.getByRole('radio', { name: 'JIS' }).click();
-  await expect(key(page, 'IntlRo')).toHaveCount(1);
-  await expect(key(page, 'IntlYen')).toHaveCount(1);
-  await expect(key(page, 'IntlBackslash')).toHaveCount(0);
-  await size.getByRole('radio', { name: '60%' }).click();
-  await expect(key(page, 'F1')).toHaveCount(0);
-  await expect(key(page, 'ArrowUp')).toHaveCount(0);
-  await size.getByRole('radio', { name: 'TKL' }).click();
-  await shape.getByRole('radio', { name: 'ANSI' }).click();
-  await expect(key(page, 'ArrowUp')).toHaveCount(1);
-  await expect(key(page, 'IntlRo')).toHaveCount(0);
 });
 
-test('E-3 dead-key sequence and unmapped fallback', async ({ page }) => {
-  await addKeyboard(page, { name: 'US Intl', os: 'windows', osLayout: 'windows-en-extended', keycaps: 'windows-en', shape: 'ansi', size: 'tkl' });
-  await lookUp(page, 'ê', /CIRCUMFLEX/);
-  const dead = page.getByRole('region', { name: /how to type/i }).getByRole('listitem').filter({ hasText: 'Dead key sequence' }).first();
-  await expect(dead).toBeVisible();
-  await expect(dead.locator('ol > li').nth(0).locator('kbd')).toHaveText(['Shift', '6']);
-  await expect(dead.locator('ol > li').nth(1).locator('kbd')).toHaveText(['E']);
-  // the only option, so it is already on the diagram
-  await expect(dead.getByRole('button', { name: /shown on diagram/i })).toHaveAttribute('aria-pressed', 'true');
-  await expect(key(page, 'Digit6').locator('[data-step]')).toHaveText('1');
-  await expect(key(page, 'KeyE').locator('[data-step]')).toHaveText('2');
+test('E-3 dead keys say nothing appears yet, and a symbol no key types gets plain words', async ({ page }) => {
+  await pickMap(page, 'Windows', 'windows-en-extended');
+  await lookUp(page, 'ê');
+  await expect(steps(page)).toHaveText([/^1Hold Shift/, /^2Press 6.*Nothing appears yet/, /^3Press E/]);
+  for (const code of ['Digit6', 'KeyE']) await expect(key(page, code)).toHaveAttribute('data-state', 'mark');
 
   // ✓ is not in the curated index, so this also covers the ad-hoc glyph path
-  await lookUp(page, '✓', /U\+2713|CHECK MARK/);
-  await expect(best(page)).toContainText('Unicode input');
-  await expect(best(page)).toContainText('Win + .');
+  await lookUp(page, '✓');
+  await expect(page.getByText('No key on your keyboard types ✓')).toBeVisible();
+  await expect(page.getByText(/Win \+ \./)).toBeVisible();
+  await expect(page.locator('svg [data-state="mark"]')).toHaveCount(0);
 });
 
-test('E-4 calibration with dispatched key events detects ANSI/ISO mismatches', async ({ page }) => {
-  await addKeyboard(page, { name: 'Wooting on Mac', os: 'macos', osLayout: 'macos-en', shape: 'iso', size: '60' });
-  const openCalibration = async () => {
-    await page.getByRole('button', { name: /adjust wooting on mac/i }).click();
-    await page.getByRole('button', { name: 'Check with a few key presses' }).click();
-  };
-  await openCalibration();
-  const wizard = page.getByRole('dialog', { name: 'Calibration' });
-  const capture = wizard.getByRole('textbox', { name: 'Calibration key capture' });
-  const press = (code: string, keyValue: string) => capture.dispatchEvent('keydown', { code, key: keyValue, bubbles: true, cancelable: true });
-
-  await press('Backquote', '<');
-  await wizard.getByRole('button', { name: /skip/i }).click();
-  await press('BracketLeft', 'å');
-  await press('Semicolon', 'æ');
-  await expect(wizard.getByTestId('calibration-shape')).toHaveText('ANSI');
-  // The profile claimed ISO, and Apple Danish loses its $ key on an ANSI board
-  await expect(wizard.getByRole('note').filter({ hasText: 'your profile says ISO' })).toBeVisible();
-  await expect(wizard.getByRole('note').filter({ hasText: 'no key left of Z' })).toContainText('$');
-  await wizard.getByRole('button', { name: /^Use Danish/ }).first().click();
-  const summary = page.getByRole('button', { name: /adjust wooting on mac/i });
-  await expect(summary).toContainText('Danish');
-  await expect(summary).toContainText('ANSI');
-
-  // A real ISO Mac board reports the top-left key as IntlBackslash
-  await openCalibration();
-  await press('IntlBackslash', '$');
-  await expect(wizard.getByRole('note').filter({ hasText: 'normal for ISO keyboards on a Mac' })).toBeVisible();
-});
-
-test('E-5 live tester highlights the pressed key and shows code and key', async ({ page }) => {
-  await addKeyboard(page, { name: 'Board', os: 'windows', osLayout: 'windows-da', shape: 'iso', size: 'tkl' });
+test('E-5 a pressed key lights up on the diagram', async ({ page }) => {
+  await pickMap(page, 'Windows', 'Danish');
   await page.locator('body').click({ position: { x: 5, y: 5 } });
   await page.keyboard.down('KeyQ');
   await expect(key(page, 'KeyQ')).toHaveAttribute('data-state', 'pressed');
-  await expect(page.getByTestId('tester-code')).toHaveText('KeyQ');
-  await expect(page.getByTestId('tester-key')).toHaveText('q');
   await page.keyboard.up('KeyQ');
   await expect(key(page, 'KeyQ')).toHaveAttribute('data-state', 'none');
 
   // Mocked event for a key the host keyboard may not have
   await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'IntlBackslash', key: '<', location: 0 })));
   await expect(key(page, 'IntlBackslash')).toHaveAttribute('data-state', 'pressed');
-  await expect(page.getByTestId('tester-code')).toHaveText('IntlBackslash');
-  await expect(page.getByTestId('tester-key')).toHaveText('<');
-});
-
-test('E-6 profiles survive export via URL hash and a reload', async ({ page, browser }) => {
-  await addKeyboard(page, { name: 'Shared Wooting æøå', os: 'linux', osLayout: 'linux-dk', keycaps: 'linux-us', shape: 'ansi', size: '60' });
-  await page.getByRole('button', { name: 'Share or back up keyboards' }).click();
-  await page.getByRole('button', { name: 'Create share link' }).click();
-  const link = await page.getByLabel('Share link').inputValue();
-  expect(link).toMatch(/#s=[A-Za-z0-9_-]+$/);
-
-  const fresh = await browser.newContext();
-  const other = await fresh.newPage();
-  await other.goto(link);
-  await expect(other.getByRole('status').filter({ hasText: 'Imported 2 profile' })).toBeVisible();
-  await expect(keyboard(other, 'Shared Wooting æøå')).toBeVisible();
-  expect(new URL(other.url()).hash).toBe('');
-  await other.reload();
-  await expect(keyboard(other, 'Shared Wooting æøå')).toBeVisible();
-  await fresh.close();
 });

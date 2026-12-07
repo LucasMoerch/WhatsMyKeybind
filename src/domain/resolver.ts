@@ -102,7 +102,9 @@ export function resolve(char: string, ctx: ResolveContext): ResolveResult {
     for (const [base, result] of Object.entries(table)) {
       if (result !== char) continue;
       const first = cheapest({ dead });
-      const second = base === ' ' ? cheapest(' ') : cheapest(base);
+      // XKB layouts leave the space bar out, but it types a space on every keyboard. Accent
+      // key then space is how you get a plain ~ ^ ` ´ ¨ on most European layouts.
+      const second = base === ' ' ? (cheapest(' ') ?? stroke({ code: 'Space', layer: 'normal' })) : cheapest(base);
       if (!first || !second) continue;
       options.push({ kind: 'deadKey', cost: DEAD_BASE_COST + first.cost + second.cost, dead, steps: [first.stroke, second.stroke] });
     }

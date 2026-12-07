@@ -22,6 +22,9 @@
     "fixtures:update": "tsx scripts/update-fixtures.ts"
   },
   "dependencies": {
+    "@fontsource/caveat": "^5.3.1",
+    "@fontsource/im-fell-english": "^5.3.1",
+    "@fontsource/inter": "^5.3.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "zod": "^4.6.7"
@@ -53,5 +56,6 @@
     "onlyBuiltDependencies": [
       "esbuild"
     ]
-  }
+  },
+  "license": "MIT"
 }

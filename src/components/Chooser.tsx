@@ -1,0 +1,141 @@
+// "Wrong map?": pick the computer and the language printed on the keys by hand.
+// Two plain questions with big buttons, because the people who end up here are the
+// ones the detection failed, and a long dropdown of layout names lost them before.
+import { useState } from 'react';
+import type { DiagramKey } from '../domain/geometry';
+import { COMPUTER, PLAIN, sameOn } from '../domain/plain';
+import type { LayoutsIndex, OS } from '../domain/types';
+import type { Detected } from '../lib/remember';
+import { LanguageSelect } from './LanguageSelect';
+import { EnterPicture, useOneOrTwo } from './EnterPicture';
+import { TreasureMap } from './TreasureMap';
+
+interface Props {
+  index: LayoutsIndex;
+  value: Detected;
+  keys: readonly DiagramKey[];
+  onUse(d: Detected): void;
+  /** Find it with key presses instead. */
+  onKeys(): void;
+  onClose(): void;
+}
+
+function Choice({ on, onClick, children, big }: { on: boolean; onClick(): void; children: React.ReactNode; big?: boolean }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={onClick}
+      className={`relative rounded-lg border-ink bg-transparent ${big ? 'min-w-[120px] px-6 py-4 text-2xl' : 'px-4 py-2 text-lg'} ${
+        on ? 'border-[3px] !border-mark bg-hi' : 'border-2'
+      }`}
+    >
+      {children}
+      {on && (
+        <span aria-hidden="true" className="absolute -top-4 -right-2 font-hand text-3xl font-bold text-mark">
+          X
+        </span>
+      )}
+    </button>
+  );
+}
+
+export default function Chooser({ index, value, keys, onUse, onKeys, onClose }: Props) {
+  const [os, setOs] = useState<OS>(value.os);
+  const [layoutId, setLayoutId] = useState(value.layoutId);
+  const plain = PLAIN.find((p) => p.ids[os] === layoutId);
+  const [more, setMore] = useState(!plain);
+  const [wideEnter, setWideEnter] = useState(!!value.wideEnter);
+
+  const pickOs = (o: OS) => {
+    setOs(o);
+    setLayoutId(sameOn(o, layoutId, index));
+  };
+
+  const shapeFor = () => os === value.os && layoutId === value.layoutId ? value.shape : (index.find((l) => l.id === layoutId)?.defaultShape ?? value.shape);
+  const shape = shapeFor();
+  // Only when the question is on screen; otherwise the digits mean nothing here.
+  useOneOrTwo((wide) => shape === 'iso' && setWideEnter(wide));
+  const use = () => {
+    onUse({ os, layoutId, shape, how: 'you', ...(shape === 'iso' ? { wideEnter } : {}) });
+  };
+
+  return (
+    <div className="relative flex flex-1 items-center justify-center py-6">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 flex items-center opacity-60">
+        <div className="w-full">
+          <TreasureMap keys={keys} os={os} shape={value.shape} layout={null} fog={{ ask: '', landmarks: [] }} label="" />
+        </div>
+      </div>
+      <section aria-labelledby="choose-heading" className="relative flex w-full max-w-[620px] flex-col gap-6 border-2 border-ink bg-legend p-7 shadow-[6px_8px_0_rgb(74_46_20/0.25)]">
+        <div className="flex items-start justify-between gap-4">
+          <h2 id="choose-heading" className="m-0 text-4xl font-normal">
+            Which map is yours?
+          </h2>
+          <button type="button" onClick={onClose} className="font-ui text-sm text-link underline hover:text-mark">
+            Back
+          </button>
+        </div>
+
+        <div role="group" aria-labelledby="choose-computer" className="flex flex-col gap-3">
+          <span id="choose-computer" className="text-[15px] tracking-[0.18em] uppercase">
+            Your computer
+          </span>
+          <div className="flex flex-wrap gap-3">
+            {(['windows', 'macos', 'linux'] as const).map((o) => (
+              <Choice key={o} big on={o === os} onClick={() => pickOs(o)}>
+                {COMPUTER[o]}
+              </Choice>
+            ))}
+          </div>
+        </div>
+
+        <div role="group" aria-labelledby="choose-language" className="flex flex-col gap-3">
+          <span id="choose-language" className="text-[15px] tracking-[0.18em] uppercase">
+            Language printed on your keys
+          </span>
+          <div className="flex flex-wrap gap-2">
+            {PLAIN.map((p) => (
+              <Choice key={p.name} on={p.ids[os] === layoutId} onClick={() => setLayoutId(p.ids[os])}>
+                {p.name}
+              </Choice>
+            ))}
+            {!more && (
+              <button type="button" onClick={() => setMore(true)} className="px-3 py-2 text-lg text-link underline hover:text-mark">
+                More…
+              </button>
+            )}
+          </div>
+          {more && <LanguageSelect index={index} os={os} value={layoutId} onChange={setLayoutId} className="max-w-sm flex-none py-2.5 text-base" />}
+        </div>
+
+        {shape === 'iso' && (
+          <div role="group" aria-labelledby="choose-enter" className="flex flex-col gap-3">
+            <span id="choose-enter" className="text-[15px] tracking-[0.18em] uppercase">
+              Your Enter key
+            </span>
+            <div className="flex flex-wrap gap-3">
+              <Choice on={!wideEnter} onClick={() => setWideEnter(false)}>
+                <EnterPicture wide={false} />
+                <span className="block font-ui text-sm">1 Tall, two rows</span>
+              </Choice>
+              <Choice on={wideEnter} onClick={() => setWideEnter(true)}>
+                <EnterPicture wide />
+                <span className="block font-ui text-sm">2 Wide, one row</span>
+              </Choice>
+            </div>
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-dashed border-ink pt-5">
+          <button type="button" onClick={onKeys} className="font-ui text-sm text-link underline hover:text-mark">
+            Not sure? Find it with a few key presses
+          </button>
+          <button type="button" onClick={use} className="rounded-lg bg-ink px-6 py-3 text-xl text-legend hover:bg-mark">
+            Use this map
+          </button>
+        </div>
+      </section>
+    </div>
+  );
+}

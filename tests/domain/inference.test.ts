@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { buildLandmarks } from '../../src/domain/landmarks';
-import { inferLayoutId, inferOs, inferSetup, shapeFromCode } from '../../src/domain/inference';
+import { inferLayoutId, inferOs, shapeFromCode } from '../../src/domain/inference';
 import type { LayoutsIndex } from '../../src/domain/types';
 import { layout } from '../helpers';
 
@@ -25,27 +25,6 @@ describe('inference', () => {
     expect(inferLayoutId('linux', ['en-US'], index)).toBe('linux-us');
     expect(inferLayoutId('windows', ['fr-FR', 'en-US'], index)).toBe('windows-en');
     expect(inferLayoutId('windows', [], index)).toBe('windows-en');
-  });
-
-  it('prefers the Chromium layout map over the language when it is conclusive', () => {
-    const da = layout('macos-da');
-    const map = new Map<string, string>();
-    for (const [code, entry] of Object.entries(da.keys)) if (typeof entry.normal === 'string') map.set(code, entry.normal);
-    const landmarks = buildLandmarks(ids.map(layout));
-    expect(inferLayoutId('macos', ['en-US'], index, { map, landmarks })).toBe('macos-da');
-  });
-
-  it('builds a complete profile with no input', () => {
-    const p = inferSetup({ userAgent: 'Macintosh', languages: ['da-DK'], index });
-    expect(p).toEqual({
-      name: 'This computer',
-      os: 'macos',
-      osLayoutId: 'macos-da',
-      keycapLayoutId: 'macos-da',
-      physicalShape: 'iso',
-      formFactor: 'tkl',
-      modifierSwaps: {},
-    });
   });
 
   it('learns the physical shape from keys only some shapes have', () => {

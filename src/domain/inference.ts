@@ -1,8 +1,6 @@
 // Zero-input setup: everything we can work out about this computer without asking.
 // Guesses only; the user can correct any of them in one tap.
-import { prefilterByLayoutMap } from './calibration';
 import type { Landmarks, LayoutsIndex, OS, PhysicalShape } from './types';
-import type { ProfileInput } from './profileStore';
 
 export function inferOs(userAgent: string): OS {
   if (/Android/.test(userAgent)) return 'windows';
@@ -18,23 +16,9 @@ const LINUX_BY_LANG: Record<string, string> = { en: 'us', da: 'dk', sv: 'se', nb
 // codes and CLDR language codes, since ids use one or the other.
 export const COMMON = ['us', 'en', 'gb', 'de', 'fr', 'es', 'it', 'br', 'pt', 'ru', 'pl', 'tr', 'se', 'sv', 'dk', 'da', 'no', 'nb', 'nl', 'cz', 'cs', 'hu', 'fi', 'ch', 'be', 'at', 'latam', 'ca'];
 
-export interface LayoutMapHint {
-  map: ReadonlyMap<string, string>;
-  landmarks: Landmarks;
-}
-
-export function inferLayoutId(os: OS, languages: readonly string[], index: LayoutsIndex, hint?: LayoutMapHint): string {
+export function inferLayoutId(os: OS, languages: readonly string[], index: LayoutsIndex): string {
   const ofOs = index.filter((l) => l.os === os);
   const has = (id: string) => ofOs.some((l) => l.id === id);
-
-  if (hint) {
-    const matches = prefilterByLayoutMap(hint.map, hint.landmarks, os);
-    if (matches.length) {
-      // Several layouts can agree on the base layer; let the language break the tie.
-      const byLang = languages.map((t) => matches.find((id) => id.startsWith(`${os}-${t.split('-')[0]?.toLowerCase()}`))).find(Boolean);
-      return byLang ?? matches[0] ?? '';
-    }
-  }
 
   for (const tag of languages) {
     const [lang = '', region = ''] = tag.toLowerCase().split('-');
@@ -54,20 +38,6 @@ export function shapeFromCode(code: string): PhysicalShape | null {
   if (code === 'IntlBackslash') return 'iso';
   if (code === 'IntlRo' || code === 'IntlYen') return 'jis';
   return null;
-}
-
-export interface InferInput {
-  userAgent: string;
-  languages: readonly string[];
-  index: LayoutsIndex;
-  hint?: LayoutMapHint;
-}
-
-export function inferSetup({ userAgent, languages, index, hint }: InferInput): ProfileInput {
-  const os = inferOs(userAgent);
-  const osLayoutId = inferLayoutId(os, languages, index, hint);
-  const shape = index.find((l) => l.id === osLayoutId)?.defaultShape ?? 'ansi';
-  return { name: 'This computer', os, osLayoutId, keycapLayoutId: osLayoutId, physicalShape: shape, formFactor: 'tkl', modifierSwaps: {} };
 }
 
 export interface TypedKey {
