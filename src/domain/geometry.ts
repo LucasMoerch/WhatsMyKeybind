@@ -66,7 +66,7 @@ export const PRINTABLE_CODES: readonly KeyCode[] = [
 export function codeAt(position: Position, os: OS, shape: PhysicalShape): KeyCode | undefined {
   // macOS swaps virtual keycodes 10 and 50 on ISO hardware, so browsers report the
   // top-left key as IntlBackslash and the key left of Z as Backquote.
-  if (os === 'macos' && shape === 'iso') {
+  if (os === 'macos' && (shape === 'iso' || shape === 'abnt')) {
     if (position === 'E00') return 'IntlBackslash';
     if (position === 'B00') return 'Backquote';
   }
@@ -84,6 +84,7 @@ function mainBlock(shape: PhysicalShape, wideEnter = false): { row: KeySpec[]; e
   const d: KeySpec[] = [['Tab', null, 1.5]];
   for (let i = 1; i <= 12; i++) d.push(['', `D${pad(i)}`, 1]);
   const oneRowEnter = shape === 'ansi' || (shape === 'iso' && wideEnter);
+  const isoLike = shape === 'iso' || shape === 'abnt';
   if (shape === 'ansi') d.push(['', 'D13', 1.5]);
   // Its code is the same as at C12, so the position name only decides where it is drawn.
   else if (oneRowEnter) d.push(['', 'C12', 1.5]);
@@ -95,10 +96,10 @@ function mainBlock(shape: PhysicalShape, wideEnter = false): { row: KeySpec[]; e
   else c.push(['', 'C12', 1]);
 
   const b: KeySpec[] = [];
-  if (shape === 'iso') b.push(['ShiftLeft', null, 1.25], ['', 'B00', 1]);
+  if (isoLike) b.push(['ShiftLeft', null, 1.25], ['', 'B00', 1]);
   else b.push(['ShiftLeft', null, 2.25]);
   for (let i = 1; i <= 10; i++) b.push(['', `B${pad(i)}`, 1]);
-  if (shape === 'jis') b.push(['', 'B11', 1], ['ShiftRight', null, 1.75]);
+  if (shape === 'jis' || shape === 'abnt') b.push(['', 'B11', 1], ['ShiftRight', null, 1.75]);
   else b.push(['ShiftRight', null, 2.75]);
 
   const a: KeySpec[] =

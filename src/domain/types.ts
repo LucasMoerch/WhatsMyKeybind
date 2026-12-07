@@ -4,7 +4,8 @@
 export const OSES = ['macos', 'windows', 'linux'] as const;
 export type OS = (typeof OSES)[number];
 
-export const SHAPES = ['ansi', 'iso', 'jis'] as const;
+// abnt is ISO plus one more key left of a short right Shift (Brazilian ABNT2 boards).
+export const SHAPES = ['ansi', 'iso', 'jis', 'abnt'] as const;
 export type PhysicalShape = (typeof SHAPES)[number];
 
 export const FORM_FACTORS = ['60', 'tkl'] as const;

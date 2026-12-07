@@ -146,18 +146,24 @@ export function App({ page }: { page?: PageSeed } = {}) {
   const onKey = useCallback(
     (k: TypedKey) => {
       if (!detected || onPage || choosing || recheck) return;
-      const shape = shapeFromCode(k.code);
+      const layoutShape = index?.find((l) => l.id === detected.layoutId)?.defaultShape ?? detected.shape;
+      const shape = shapeFromCode(k.code, layoutShape, detected.shape);
+      // Built up here so a layout switch below keeps a shape learned from this same press.
+      let next = detected;
       // Found out while they were using the page, so don't stop them to ask about Enter.
-      if (shape && (detected.shapeAssumed || shape !== detected.shape)) setDetected({ ...detected, shape, shapeAssumed: false, wideEnter: detected.wideEnter ?? false });
+      if (shape && (detected.shapeAssumed || shape !== detected.shape)) {
+        next = { ...detected, shape, shapeAssumed: false, wideEnter: detected.wideEnter ?? false };
+        setDetected(next);
+      }
       typed.current = [...typed.current.slice(-40), k];
       const evaluate = (landmarks: Landmarks) => {
-        const r = learnLayout(typed.current, landmarks, detected.os, detected.layoutId, languages);
+        const r = learnLayout(typed.current, landmarks, next.os, next.layoutId, languages);
         setLearned(r);
         const best = r.candidates[0];
         // Only overrule a guess. What the browser or the person said is only questioned.
-        if (r.status === 'contradicted' && best && detected.how === 'language') {
+        if (r.status === 'contradicted' && best && next.how === 'language') {
           const before = detected;
-          setDetected({ ...detected, layoutId: best, how: 'keys' });
+          setDetected({ ...next, layoutId: best, how: 'keys' });
           typed.current = typed.current.slice(-1);
           setLearned({ status: 'confirmed', candidates: [best], evidence: 1 });
           setNotice({ text: `What you typed matches a ${nameOf(best)} keyboard, so I switched to it.`, undo: () => setDetected({ ...before, how: 'you' }) });
@@ -172,7 +178,7 @@ export function App({ page }: { page?: PageSeed } = {}) {
           })
           .catch(() => undefined);
     },
-    [detected, onPage, choosing, recheck, languages, nameOf, setDetected],
+    [detected, index, onPage, choosing, recheck, languages, nameOf, setDetected],
   );
   const { pressed } = useKeyTracker(onKey);
 

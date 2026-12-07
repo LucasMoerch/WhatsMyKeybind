@@ -9,7 +9,7 @@
 //
 // Downloads are cached in .cache/. Behind an HTTP proxy, run with NODE_USE_ENV_PROXY=1.
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildLandmarks } from '../src/domain/landmarks';
 import { LandmarksSchema, LayoutSchema, LayoutsIndexSchema, SymbolsIndexSchema } from '../src/domain/schemas';
@@ -44,7 +44,10 @@ async function fetchCached(url: string, file: string): Promise<string> {
   if (!res.ok) throw new Error(`GET ${url} -> ${res.status}`);
   const text = await res.text();
   mkdirSync(CACHE, { recursive: true });
-  writeFileSync(path, text);
+  // Written aside and renamed, so a run that dies mid-write never leaves a cut-off
+  // file that every later run would trust.
+  writeFileSync(`${path}.part`, text);
+  renameSync(`${path}.part`, path);
   return text;
 }
 
@@ -81,20 +84,26 @@ async function syncXkb(): Promise<{ dir: string; origin: string }> {
       mkdirSync(CACHE, { recursive: true });
       const tarball = join(CACHE, `xkb.tar`);
       writeFileSync(tarball, Buffer.from(await res.arrayBuffer()));
-      mkdirSync(dir, { recursive: true });
-      execFileSync('tar', [src.flag, tarball, '-C', dir, '--strip-components=1']);
+      // Unpacked aside first: a half-unpacked folder would pass the symbols check above next time.
+      const part = `${dir}.part`;
+      rmSync(part, { recursive: true, force: true });
+      mkdirSync(part, { recursive: true });
+      execFileSync('tar', [src.flag, tarball, '-C', part, '--strip-components=1']);
       rmSync(tarball);
+      renameSync(part, dir);
       return { dir, origin: src.url };
     } catch (err) {
       log(`  failed: ${(err as Error).message}`);
     }
   }
+  // The installed copy is whatever version the machine has, so it is opt-in: a CI run
+  // that quietly built from it would publish different keyboards without anyone noticing.
   const local = '/usr/share/X11/xkb';
-  if (existsSync(join(local, 'symbols'))) {
+  if (process.env.ALLOW_LOCAL_XKB === '1' && existsSync(join(local, 'symbols'))) {
     log(`WARNING: upstream xkeyboard-config unreachable, using the installed copy at ${local}`);
     return { dir: local, origin: `local ${local} (upstream unreachable)` };
   }
-  throw new Error('No xkeyboard-config source available. Set XKB_DIR to a checkout.');
+  throw new Error('No xkeyboard-config source available. Set XKB_DIR to a checkout, or ALLOW_LOCAL_XKB=1 to use the installed copy.');
 }
 
 function readRegistry(dir: string): XkbRegistryEntry[] {
@@ -121,7 +130,7 @@ async function main() {
       name: layout.name,
       locale: layout.locale,
       region,
-      defaultShape: defaultShapeFor(layout.os, layout.locale, region, variant ?? layout.id),
+      defaultShape: defaultShapeFor(layout.os, layout.locale, region, variant ?? layout.id, Object.keys(layout.keys)),
       file: `layouts/${layout.id}.json`,
     });
   };

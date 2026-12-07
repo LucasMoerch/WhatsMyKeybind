@@ -28,10 +28,18 @@ describe('inference', () => {
   });
 
   it('learns the physical shape from keys only some shapes have', () => {
-    expect(shapeFromCode('IntlBackslash')).toBe('iso');
-    expect(shapeFromCode('IntlRo')).toBe('jis');
-    expect(shapeFromCode('IntlYen')).toBe('jis');
-    expect(shapeFromCode('KeyA')).toBeNull();
+    expect(shapeFromCode('IntlBackslash', 'ansi', 'ansi')).toBe('iso');
+    expect(shapeFromCode('IntlRo', 'jis', 'jis')).toBe('jis');
+    expect(shapeFromCode('IntlYen', 'iso', 'iso')).toBe('jis');
+    expect(shapeFromCode('KeyA', 'iso', 'iso')).toBeNull();
+  });
+
+  it('a Brazilian ABNT2 board is not mistaken for a Japanese one', () => {
+    // The / ? key next to right Shift is IntlRo, the same code as the Japanese Ro key.
+    expect(shapeFromCode('IntlRo', 'abnt', 'abnt')).toBe('abnt');
+    expect(shapeFromCode('IntlRo', 'iso', 'iso')).toBe('abnt');
+    // ABNT2 has the key left of Z too, so that press must not turn it back into ISO.
+    expect(shapeFromCode('IntlBackslash', 'abnt', 'abnt')).toBeNull();
   });
 });
 

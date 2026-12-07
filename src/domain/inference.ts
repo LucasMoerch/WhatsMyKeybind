@@ -34,9 +34,16 @@ export function inferLayoutId(os: OS, languages: readonly string[], index: Layou
   return has(fallback) ? fallback : (ofOs[0]?.id ?? '');
 }
 
-export function shapeFromCode(code: string): PhysicalShape | null {
-  if (code === 'IntlBackslash') return 'iso';
-  if (code === 'IntlRo' || code === 'IntlYen') return 'jis';
+/**
+ * The shape a key press proves, given the shape the current layout is made for and
+ * the shape we have now. The key left of a short right Shift (IntlRo) is on both
+ * Japanese and Brazilian ABNT2 boards, and ABNT2 also has the key left of Z, so a
+ * press only says as much as it can tell apart.
+ */
+export function shapeFromCode(code: string, layoutShape: PhysicalShape, current: PhysicalShape): PhysicalShape | null {
+  if (code === 'IntlBackslash') return current === 'abnt' ? null : 'iso';
+  if (code === 'IntlYen') return 'jis';
+  if (code === 'IntlRo') return layoutShape === 'jis' ? 'jis' : 'abnt';
   return null;
 }
 

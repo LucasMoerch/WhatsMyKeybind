@@ -20,6 +20,19 @@ describe('geometry', () => {
     expect(ansi).toEqual(expect.arrayContaining(['F1', 'F12', 'ArrowUp', 'Delete', 'Escape']));
   });
 
+  it('D-GEO-1b a Brazilian ABNT2 board is ISO with one more key left of a short right Shift', () => {
+    const abnt = buildKeyboard({ os: 'windows', shape: 'abnt', formFactor: 'tkl' });
+    const list = codes(abnt);
+    expect(list).toEqual(expect.arrayContaining(['IntlBackslash', 'IntlRo', 'Enter']));
+    expect(list).not.toContain('IntlYen');
+    expect(abnt.find((k) => k.code === 'Enter')?.isoEnter).toBe(true);
+    const ro = abnt.find((k) => k.code === 'IntlRo');
+    const shift = abnt.find((k) => k.code === 'ShiftRight');
+    expect(ro && shift && ro.x + ro.w).toBe(shift?.x);
+    // Same width as every other board, so the map does not change size.
+    expect(shift && shift.x + shift.w).toBe(15);
+  });
+
   it('D-GEO-1 60% omits the F-row, nav cluster and arrows and puts Escape top-left', () => {
     const sixty = buildKeyboard({ os: 'windows', shape: 'ansi', formFactor: '60' });
     const list = codes(sixty);

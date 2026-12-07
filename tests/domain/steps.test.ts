@@ -106,3 +106,25 @@ describe.skipIf(!synced)('accent then space, on every keyboard we have', () => {
     expect(missed).toEqual([]);
   });
 });
+
+describe.skipIf(!synced)('Brazilian ABNT2 keyboards', () => {
+  const index = synced ? (JSON.parse(readFileSync(join(DATA, 'layouts-index.json'), 'utf8')) as LayoutsIndex) : [];
+  const load = (id: string) => JSON.parse(readFileSync(join(DATA, 'layouts', `${id}.json`), 'utf8')) as Layout;
+
+  it('are drawn with their own / ? key, and / is one press of it, not AltGr + Q', () => {
+    for (const id of ['windows-pt-var', 'linux-br', 'macos-pt-extended']) {
+      const entry = index.find((l) => l.id === id);
+      expect(entry?.defaultShape, id).toBe('abnt');
+      const os = entry?.os ?? 'windows';
+      const data = load(id);
+      const keys = mapKeys({ os, shape: 'abnt' });
+      const ctx = { profile: profile({ os, physicalShape: 'abnt', keycapLayoutId: id, osLayoutId: id }), osLayout: data, keycapLayout: data };
+      const steps = stepsFor(resolve('/', ctx).options[0], keys);
+      expect(steps?.map((s) => s.code), id).toEqual(['IntlRo']);
+    }
+  });
+
+  it('only Japanese keyboards are JIS', () => {
+    for (const l of index) if (l.defaultShape === 'jis') expect(l.locale, l.id).toMatch(/^(ja|jp)/);
+  });
+});
