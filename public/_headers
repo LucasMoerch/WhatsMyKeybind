@@ -1,0 +1,4 @@
+# Vite puts a content hash in every file name under /assets, so a file there never
+# changes and browsers can keep it for good. Everything else revalidates.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable

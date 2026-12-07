@@ -5,7 +5,7 @@
 //   don't have it, and Brave hides it, so those get a few key questions instead.
 // - ISO or ANSI can't be read at all; we assume what is usual for the layout and the
 //   main page corrects it the moment someone presses the key only ISO boards have.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { prefilterByLayoutMap } from '../domain/calibration';
 import { inferLayoutId, inferOs } from '../domain/inference';
 import { narrow, progress, type KeyAnswer } from '../domain/onboarding';
@@ -101,7 +101,9 @@ export default function Onboarding({ index, languages, recheck = false, onDone }
   // a state update from another listener re-renders between listeners of the same
   // event, and a listener removed mid-event is skipped.
   const onKeyRef = useRef<(e: KeyboardEvent) => void>(() => undefined);
-  useEffect(() => {
+  // A layout effect, so the handler for a new clue is in place before the clue is on
+  // screen; a plain effect left a frame where a fast press hit the previous handler.
+  useLayoutEffect(() => {
     onKeyRef.current = (e: KeyboardEvent) => {
       if (!question || !landmarks) return;
       if (e.repeat || MODIFIER_CODES.test(e.code)) return;
