@@ -61,3 +61,23 @@ test.describe('prerendered landing pages', () => {
     expect(await (await request.get('/robots.txt')).text()).toMatch(/Sitemap: https:\/\/.+\/sitemap\.xml/);
   });
 });
+
+test.describe('shortcut pages', () => {
+  test.use({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15' });
+
+  test('home links to them, and the table marks the visitor computer', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('link', { name: 'All shortcuts for Windows, Mac and Linux' }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Keyboard shortcuts');
+    await expect(page.getByRole('columnheader', { name: 'Mac (yours)' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Screenshot on Windows: Win + Shift + S' })).toBeInViewport();
+  });
+
+  test('a page for another computer points to the visitor one', async ({ page }) => {
+    await page.goto('/shortcuts/windows/screenshot/');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('How to take a screenshot on Windows');
+    await page.getByRole('link', { name: 'How to take a screenshot on a Mac' }).click();
+    await expect(page.getByText('The whole screen', { exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: /How to take a screenshot on/ })).toHaveCount(0);
+  });
+});
