@@ -23,7 +23,7 @@ jobs:
       - name: Sync layouts from CLDR and xkeyboard-config
         run: pnpm sync:layouts
       - name: Validate the generated dataset
-        run: pnpm vitest run tests/domain/dataset.test.ts
+        run: pnpm vitest run tests/domain/dataset.test.ts tests/domain/seoAnswers.test.ts
       - run: pnpm build:app
       - run: pnpm check:budget
       - run: pnpm exec playwright install --with-deps chromium webkit firefox

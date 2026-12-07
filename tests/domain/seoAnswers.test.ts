@@ -1,10 +1,15 @@
+// @vitest-environment node
+import { existsSync } from 'node:fs';
 import { answer, Data } from '../../scripts/seo/answers';
 import { KEYBOARDS } from '../../scripts/seo/catalog';
 
 // The landing pages are built from the generated data, so these run against it.
-const data = new Data('public/data');
+// CI runs the unit tests before `pnpm sync:layouts`, so without the data they are
+// reported as skipped, and CI runs them again after the sync.
+const hasData = existsSync('public/data/layouts-index.json');
+const data = hasData ? new Data('public/data') : (null as unknown as Data);
 
-describe('landing page answers', () => {
+describe.skipIf(!hasData)('landing page answers', () => {
   it('every catalog keyboard points at a layout that exists', () => {
     for (const k of KEYBOARDS) for (const id of Object.values(k.ids)) expect(() => data.layout(id)).not.toThrow();
   });
