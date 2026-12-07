@@ -65,6 +65,13 @@ function comboText(as: Answer[] | undefined, s: SymbolPage): string {
   return s.chars.length > 1 ? as.map((a) => `${a.char} ${one(a)}`).join(', ') : as.map(one).join(', ');
 }
 
+// What the page below offers when no key types the symbol, which differs per computer.
+const NO_KEY: Record<OS, string> = {
+  windows: 'there is no key for it, but the symbol panel (Win + .) has it',
+  macos: 'there is no key for it, but the Character Viewer (Control + Command + Space) has it',
+  linux: 'there is no key for it, but Ctrl + Shift + U and its code types it',
+};
+
 /** "On Windows and Linux, press AltGr + Q. On a Mac, press Option + L." */
 function quickAnswer(k: Keyboard, s: SymbolPage): string {
   const r = row(k, s);
@@ -78,7 +85,7 @@ function quickAnswer(k: Keyboard, s: SymbolPage): string {
         : `press ${as.map((a) => a.combo).join('')}`
       : as.some((a) => a.kind === 'key')
         ? `press ${as.map((a) => (a.kind === 'key' ? `${a.combo} for ${a.char}` : `the symbol panel for ${a.char}`)).join(' and ')}`
-        : 'there is no key for it, but the Unicode shortcut below works';
+        : NO_KEY[os];
     groups.set(text, [...(groups.get(text) ?? []), os]);
   }
   const who = (oses: OS[]) => oses.map((o) => (o === 'macos' ? 'a Mac' : OS_NAME[o])).join(' and ');
@@ -383,7 +390,8 @@ for (const { k, s } of pairs) {
   write({
     path: pagePath(k, s),
     title: `How to type ${label(s)} on ${onA(k)} | ${SITE_NAME}`,
-    description: clip(`${quick} Step by step, with the keys shown on a map.`),
+    // Named first, so the many pages with the same keys still get a description of their own.
+    description: clip(`${label(s)} on ${onA(k)}: ${quick} Step by step, with the keys shown on a map.`),
     top: top(`How to type ${esc(label(s))} on ${esc(onA(k))}`, esc(quick), trail, s.chars),
     bottom: (`
       ${perOs}
