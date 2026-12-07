@@ -86,7 +86,7 @@ const asProfile = (d: Detected): KeyboardProfile => ({
 
 /** One typed character is the symbol itself; a word ("euro", "snabel") is looked up by name. */
 function pick(index: SymbolEntry[] | undefined, query: string): { symbol: SymbolEntry | null; others: SymbolEntry[] } {
-  const q = query.trim();
+  const q = query.trim().normalize('NFC');
   if (!q || !index) return { symbol: null, others: [] };
   const found = searchSymbols(index, q, 6);
   return { symbol: found[0] ?? null, others: Array.from(q).length === 1 ? [] : found.slice(1) };
