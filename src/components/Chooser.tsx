@@ -7,7 +7,7 @@ import { COMPUTER, PLAIN, sameOn } from '../domain/plain';
 import type { LayoutsIndex, OS } from '../domain/types';
 import type { Detected } from '../lib/remember';
 import { LanguageSelect } from './LanguageSelect';
-import { EnterPicture, useOneOrTwo } from './EnterPicture';
+import { EnterPicture, useFocusOnMount, useOneOrTwo } from './EnterPicture';
 import { TreasureMap } from './TreasureMap';
 
 interface Props {
@@ -60,6 +60,7 @@ export default function Chooser({ index, value, keys, onUse, onKeys, onClose }: 
     onUse({ os, layoutId, shape, how: 'you', ...(shape === 'iso' ? { wideEnter } : {}) });
   };
 
+  const heading = useFocusOnMount<HTMLHeadingElement>();
   return (
     <div className="relative flex flex-1 items-center justify-center py-6">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 flex items-center opacity-60">
@@ -69,7 +70,7 @@ export default function Chooser({ index, value, keys, onUse, onKeys, onClose }: 
       </div>
       <section aria-labelledby="choose-heading" className="relative flex w-full max-w-[620px] flex-col gap-6 border-2 border-ink bg-legend p-7 shadow-[6px_8px_0_rgb(74_46_20/0.25)]">
         <div className="flex items-start justify-between gap-4">
-          <h2 id="choose-heading" className="m-0 text-4xl font-normal">
+          <h2 id="choose-heading" ref={heading} tabIndex={-1} className="m-0 text-4xl font-normal outline-none">
             Which map is yours?
           </h2>
           <button type="button" onClick={onClose} className="font-ui text-sm text-link underline hover:text-mark">

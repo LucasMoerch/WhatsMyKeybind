@@ -145,6 +145,8 @@ describe('detecting the keyboard', () => {
     await keyboardName();
     await user.click(screen.getByRole('button', { name: 'Wrong map?' }));
     const chooser = await screen.findByRole('region', { name: 'Which map is yours?' });
+    // The button that opened it is gone, so focus goes to the new view, not the top of the page.
+    expect(within(chooser).getByRole('heading', { name: 'Which map is yours?' })).toHaveFocus();
     const computer = within(chooser).getByRole('group', { name: 'Your computer' });
     expect(within(computer).getByRole('button', { name: 'Windows' })).toHaveAttribute('aria-pressed', 'true');
     const language = within(chooser).getByRole('group', { name: 'Language printed on your keys' });

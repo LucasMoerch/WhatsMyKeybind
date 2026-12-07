@@ -145,6 +145,15 @@ export default function Onboarding({ index, languages, recheck = false, onDone }
     return () => window.removeEventListener('keydown', onKey, true);
   }, []);
 
+  // Each clue replaces the last one. When that took the focus with it, put it on the
+  // new clue so a screen reader reads it; a button someone tabbed to keeps it.
+  const clue = question?.code;
+  useEffect(() => {
+    if (!clue) return;
+    const active = document.activeElement;
+    if (!active || active === document.body) document.getElementById('clue-heading')?.focus({ preventScroll: true });
+  }, [clue]);
+
   const skipToList = () => {
     finished.current = true;
     onDone({ os, layoutId: guess, shape: index.find((l) => l.id === guess)?.defaultShape ?? 'ansi', how: 'language', shapeAssumed: true }, true);
@@ -180,7 +189,7 @@ export default function Onboarding({ index, languages, recheck = false, onDone }
         </span>
       </div>
       <div key={question.code} className="flex flex-col gap-2">
-        <h2 id="clue-heading" className="m-0 text-4xl leading-snug font-normal sm:text-5xl">
+        <h2 id="clue-heading" tabIndex={-1} className="m-0 text-4xl outline-none leading-snug font-normal sm:text-5xl">
           {heading.split(/\b([A-Z0-9])\b/).map((part, i) =>
             i % 2 ? (
               <span key={i} className="keytoken">

@@ -53,16 +53,28 @@ export function useOneOrTwo(onAnswer: (wide: boolean) => void) {
 }
 
 /**
+ * Moves focus to a view's heading when it appears. The view it replaced took the
+ * focused element with it, and without this a keyboard or screen reader user is
+ * left at the top of the page with no word about what changed.
+ */
+export function useFocusOnMount<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  useEffect(() => ref.current?.focus({ preventScroll: true }), []);
+  return ref;
+}
+
+/**
  * The one thing about a keyboard no browser can tell: whether Enter is tall, with
  * a key to its left, or one row wide with that key above it. Asked once, by picture.
  */
 export function EnterQuestion({ onAnswer }: { onAnswer(wide: boolean): void }) {
   useOneOrTwo(onAnswer);
+  const heading = useFocusOnMount<HTMLHeadingElement>();
   return (
     <section aria-labelledby="enter-heading" className="flex flex-1 flex-col gap-6">
       <span className="text-[15px] tracking-[0.18em] uppercase">Last clue</span>
       <div className="flex flex-col gap-2">
-        <h2 id="enter-heading" className="m-0 text-4xl leading-snug font-normal sm:text-5xl">
+        <h2 id="enter-heading" ref={heading} tabIndex={-1} className="m-0 text-4xl outline-none leading-snug font-normal sm:text-5xl">
           Which one looks like yours?
         </h2>
         <p className="m-0 font-ui text-base">Look at the right end of your keyboard, around the Enter key. Click one, or press 1 or 2.</p>
