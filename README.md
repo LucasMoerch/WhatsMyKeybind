@@ -1,4 +1,5 @@
 # What's my keybind
+I got handed a Mac (never used) and a German Wooting keyboard (I'm Danish). Let's just say it took a while to figure out the layout :D
 
 Find out how to type any symbol on your own keyboard. Type or pick a symbol, and the page draws the keys to press on a map of your keyboard.
 
