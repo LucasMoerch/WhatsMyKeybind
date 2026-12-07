@@ -19,11 +19,16 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
-      - run: pnpm test
+      # The CLDR checkout and the xkeyboard-config tarball are pinned in the sync script,
+      # so they are cached on its hash instead of downloaded on every run.
+      - uses: actions/cache@v4
+        with:
+          path: .cache
+          key: layout-sources-${{ hashFiles('scripts/sync-layouts.ts') }}
       - name: Sync layouts from CLDR and xkeyboard-config
         run: pnpm sync:layouts
-      - name: Validate the generated dataset
-        run: pnpm vitest run tests/domain/dataset.test.ts tests/domain/seoAnswers.test.ts
+      # After the sync, so the tests that need the real dataset run instead of skipping.
+      - run: pnpm test
       - run: pnpm build:app
       - run: pnpm check:budget
       - run: pnpm exec playwright install --with-deps chromium webkit firefox
