@@ -8,11 +8,12 @@ import type { Layout, SymbolEntry } from '../domain/types';
 // symbols should be unfolding.
 import FullList from './FullList';
 
-export function SymbolButton({ c, on, onPick }: { c: string; on: boolean; onPick(c: string): void }) {
+export function SymbolButton({ c, on, onPick, label }: { c: string; on: boolean; onPick(c: string): void; label?: string }) {
   return (
     <button
       type="button"
       aria-pressed={on}
+      aria-label={label}
       onClick={() => onPick(c)}
       className={`h-11 min-w-11 rounded-[8px_12px_9px_11px] px-2 text-2xl leading-none ${on ? 'border-[3px] border-mark bg-hi' : 'border-2 border-ink bg-legend hover:bg-hi'}`}
     >

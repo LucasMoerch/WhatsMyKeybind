@@ -37,8 +37,13 @@ body {
 input[type='search']:focus-visible {
   outline: none;
 }
-input[type='search']::-webkit-search-cancel-button {
+/* WebKit draws a big dark clear button and a search icon in the box; the box is
+   cleared like any other, so neither is needed. */
+input[type='search']::-webkit-search-cancel-button,
+input[type='search']::-webkit-search-decoration {
+  -webkit-appearance: none;
   appearance: none;
+  display: none;
 }
 
 /* The explorer's chart: a faint survey grid on the paper, darker towards the edges

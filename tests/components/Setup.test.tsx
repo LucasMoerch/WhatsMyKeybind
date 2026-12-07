@@ -237,3 +237,22 @@ describe('on a phone', () => {
     expect(screen.getByRole('combobox', { name: 'Keyboard language' })).toHaveValue('macos-da');
   });
 });
+
+describe('on a tablet or a landscape phone', () => {
+  beforeEach(() => {
+    clearDataCache();
+    sessionStorage.clear();
+    vi.stubGlobal('fetch', vi.fn(fixtureFetch()));
+    // Wide enough for the desktop layout, but a touch screen with no mouse.
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('pointer: coarse'), media: q, addEventListener() {}, removeEventListener() {} }));
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('never asks for key presses it has no keyboard for, and shows the pickers', async () => {
+    render(<App />);
+    expect(await screen.findByRole('combobox', { name: 'Computer' })).toHaveValue('windows');
+    expect(screen.queryByRole('heading', { name: /^Press / })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Which one looks like yours?' })).toBeNull();
+    expect(await screen.findByRole('searchbox', { name: 'Find a symbol' })).toBeVisible();
+  });
+});

@@ -110,8 +110,12 @@ export function TreasureMap({ keys, os, shape, layout, marks = [], symbol, press
   const marked = new Set(marks.map((m) => m.code));
   const lastCode = marks[marks.length - 1]?.code;
   const centre = (k: DiagramKey) => ({ x: k.x * P + (k.w * P - G) / 2, y: k.y * P + (P - G) / 2 });
+  // On a key one or two units wide, the name, the symbol, the X and its number don't
+  // all fit in the middle, so the X moves to the right half and the words keep the left.
+  const tight = (k: DiagramKey) => !small && k.w < 2;
+  const spot = (k: DiagramKey) => (tight(k) ? { x: k.x * P + k.w * P - G - 14, y: k.y * P + (P - G) / 2 } : centre(k));
 
-  const points = marks.map((m) => at(m.code)).filter((k): k is DiagramKey => !!k).map(centre);
+  const points = marks.map((m) => at(m.code)).filter((k): k is DiagramKey => !!k).map(spot);
   let trail = '';
   points.forEach((b, i) => {
     const a = points[i - 1];
@@ -157,7 +161,14 @@ export function TreasureMap({ keys, os, shape, layout, marks = [], symbol, press
                 </text>
               )}
               {symbol && k.code === lastCode && !small && (
-                <text x={x + w - 6} y={y + 17} textAnchor="end" fontSize={16} fontWeight={700} fill={RED}>
+                <text
+                  x={tight(k) ? x + 6 : x + w - 6}
+                  y={tight(k) ? y + h - 5 : y + 17}
+                  textAnchor={tight(k) ? 'start' : 'end'}
+                  fontSize={tight(k) ? 15 : 16}
+                  fontWeight={700}
+                  fill={RED}
+                >
                   {symbol}
                 </text>
               )}
@@ -183,7 +194,18 @@ export function TreasureMap({ keys, os, shape, layout, marks = [], symbol, press
         {marks.map((m) => {
           const k = at(m.code);
           if (!k) return null;
-          const c = centre(k);
+          const c = spot(k);
+          if (tight(k))
+            return (
+              <g key={`${m.code}-${m.n}`} fill={RED} fontFamily="Caveat, cursive" fontWeight={700}>
+                <text x={c.x} y={c.y + 13} textAnchor="middle" fontSize={28}>
+                  X
+                </text>
+                <text x={k.x * P + k.w * P - G - 3} y={k.y * P + 11} textAnchor="end" fontSize={14}>
+                  {m.n}
+                </text>
+              </g>
+            );
           return (
             <g key={`${m.code}-${m.n}`} fill={RED} fontFamily="Caveat, cursive" fontWeight={700}>
               <text x={c.x} y={c.y + (small ? 16 : 20)} textAnchor="middle" fontSize={small ? 64 : 38}>

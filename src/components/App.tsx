@@ -11,7 +11,7 @@ import { LanguageSelect } from './LanguageSelect';
 import { CopyButton } from './CopyButton';
 import { OtherWays } from './OtherWays';
 import { EnterQuestion } from './EnterPicture';
-import { SymbolShelf } from './SymbolShelf';
+import { SymbolButton, SymbolShelf } from './SymbolShelf';
 import { TreasureMap } from './TreasureMap';
 import { useAsync } from './useAsync';
 import { useKeyTracker } from './useKeyTracker';
@@ -27,18 +27,26 @@ function useLayout(index: LayoutsIndex | undefined, id: string | undefined) {
   return useAsync<Layout>(entry ? entry.id : null, () => (entry ? loadLayout(entry) : Promise.reject(new Error('unknown layout'))));
 }
 
-// Below this width there is room for the legend or the map, not both side by side.
-const PHONE = '(max-width: 759px)';
-function usePhone(): boolean {
+function useMedia(query: string): boolean {
   return useSyncExternalStore(
     (cb) => {
-      const mq = window.matchMedia?.(PHONE);
+      const mq = window.matchMedia?.(query);
       mq?.addEventListener('change', cb);
       return () => mq?.removeEventListener('change', cb);
     },
-    () => window.matchMedia?.(PHONE).matches ?? false,
+    () => window.matchMedia?.(query).matches ?? false,
   );
 }
+
+// Phone layout: one narrow column.
+const PHONE = '(max-width: 759px)';
+// The legend sits beside the map only where the map still gets about 650 px; any
+// narrower and the key names shrink below what can be read, so it goes on top.
+const SIDE = '(min-width: 1200px)';
+// A touch screen with no mouse has no keyboard to ask about either, whatever its width.
+const TOUCH = '(hover: none) and (pointer: coarse)';
+// Under this the map is too narrow for key names, so it shows only the marks.
+const TINY = '(max-width: 479px)';
 
 function Status({ children }: { children: React.ReactNode }) {
   return (
@@ -101,7 +109,11 @@ export function App({ page }: { page?: PageSeed } = {}) {
   const symbolsIndex = useAsync('symbols-index', loadSymbolsIndex);
   const index = layoutsIndex.data;
   const languages = useMemo(() => (navigator.languages?.length ? navigator.languages : [navigator.language || 'en']), []);
-  const phone = usePhone();
+  const phone = useMedia(PHONE);
+  const side = useMedia(SIDE);
+  const tiny = useMedia(TINY);
+  // No keyboard to detect: a phone, or a tablet or landscape phone wider than one.
+  const handheld = useMedia(TOUCH) || phone;
 
   const [detected, setDetectedState] = useState<Detected | null>(recall);
   const [recheck, setRecheck] = useState(false);
@@ -127,10 +139,10 @@ export function App({ page }: { page?: PageSeed } = {}) {
       return { os: pageOs, layoutId: pageLayout, shape: index.find((l) => l.id === pageLayout)?.defaultShape ?? 'iso', how: 'language', shapeAssumed: true };
     }
     if (detected) return detected;
-    if (!phone || !index) return null;
+    if (!handheld || !index) return null;
     const layoutId = inferLayoutId('windows', languages, index);
     return { os: 'windows', layoutId, shape: index.find((l) => l.id === layoutId)?.defaultShape ?? 'iso', how: 'language', shapeAssumed: true };
-  }, [detected, phone, index, languages, onPage, page, pageOs]);
+  }, [detected, handheld, index, languages, onPage, page, pageOs]);
 
   const profile = useMemo(() => (current ? asProfile(current) : null), [current]);
   const layout = useLayout(index, current?.layoutId);
@@ -219,20 +231,22 @@ export function App({ page }: { page?: PageSeed } = {}) {
 
   const choose = (d: Detected) => {
     setOnPage(false);
+    // An Undo left over from an automatic switch would undo this choice instead.
+    setNotice(null);
     setDetected({ ...d, how: 'you', shapeAssumed: false });
     setLearned(null);
     typed.current = [];
   };
   const suggestion = learned?.status === 'contradicted' ? learned.candidates[0] : undefined;
-  const detecting = !onPage && !phone && (!detected || recheck);
-  const askEnter = !onPage && !phone && !!detected && detected.shape === 'iso' && detected.wideEnter === undefined;
+  const detecting = !onPage && !handheld && (!detected || recheck);
+  const askEnter = !onPage && !handheld && !!detected && detected.shape === 'iso' && detected.wideEnter === undefined;
   const where = current && index ? `${nameOf(current.layoutId)} keyboard on ${COMPUTER[current.os]}.` : '';
 
   const legend = current && (
     <aside
       ref={legendRef}
       aria-label="Legend"
-      className={`relative z-10 flex shrink-0 flex-col gap-5 border-2 border-ink bg-legend ${phone ? 'p-5' : 'w-[340px] -rotate-1 p-7'}`}
+      className={`relative z-10 flex shrink-0 flex-col gap-5 border-2 border-ink bg-legend ${phone ? 'p-5' : side ? 'w-[340px] -rotate-1 p-7' : 'w-full max-w-[560px] -rotate-1 p-7'}`}
     >
       {/* A real box with a hint inside: as a bare line it was not clear you could type there. */}
       <label className="flex flex-col gap-1.5">
@@ -242,7 +256,7 @@ export function App({ page }: { page?: PageSeed } = {}) {
           aria-label="Find a symbol"
           placeholder="Type or paste a symbol"
           value={query}
-          autoFocus={!phone}
+          autoFocus={!handheld}
           autoComplete="off"
           spellCheck={false}
           onChange={(e) => setQuery(e.target.value)}
@@ -250,12 +264,10 @@ export function App({ page }: { page?: PageSeed } = {}) {
         />
       </label>
       {others.length > 0 && (
-        <div className={`${INTER} -mt-2 flex flex-wrap items-center gap-1.5 text-sm`}>
+        <div className={`${INTER} -mt-2 flex flex-wrap items-center gap-2 text-sm`}>
           <span>Or:</span>
           {others.map((o) => (
-            <button key={o.cp} type="button" onClick={() => pickSymbol(o.c)} className="rounded border border-ink px-2" aria-label={`${o.c} ${o.n}`}>
-              {o.c}
-            </button>
+            <SymbolButton key={o.cp} c={o.c} on={false} onPick={pickSymbol} label={`${o.c} ${o.n}`} />
           ))}
         </div>
       )}
@@ -351,7 +363,7 @@ export function App({ page }: { page?: PageSeed } = {}) {
     {layoutsIndex.status === 'error' && <LoadError what="the list of keyboards" onRetry={layoutsIndex.retry} />}
     {symbolsIndex.status === 'error' && <LoadError what="the list of symbols" onRetry={symbolsIndex.retry} />}
 
-    {phone && current && index && (
+    {handheld && current && index && (
       <div className={`${INTER} flex flex-col gap-1.5 text-[13px]`}>
         <span>Map for the computer you're using:</span>
         <div className="flex gap-2">
@@ -384,6 +396,7 @@ export function App({ page }: { page?: PageSeed } = {}) {
             recheck={recheck}
             onDone={(d, wantsList) => {
               setDetected(d);
+              setNotice(null);
               setRecheck(false);
               setLearned(null);
               typed.current = [];
@@ -419,9 +432,9 @@ export function App({ page }: { page?: PageSeed } = {}) {
         <EnterQuestion onAnswer={(wideEnter) => setDetected({ ...current, wideEnter })} />
       ) : (
         <>
-          <div className={`flex gap-8 ${phone ? 'flex-col' : 'items-center'}`}>
+          <div className={`flex gap-8 ${side ? 'items-center' : 'flex-col'}`}>
           {legend}
-          <div className={phone ? 'mx-auto w-full max-w-[340px]' : 'min-w-0 flex-1'}>
+          <div className={side ? 'min-w-0 flex-1' : 'w-full min-w-0'}>
             <TreasureMap
               keys={keys}
               os={current.os}
@@ -430,7 +443,7 @@ export function App({ page }: { page?: PageSeed } = {}) {
               marks={marks}
               symbol={symbol?.c}
               pressed={pressed}
-              small={phone}
+              small={tiny}
               chart
               label={mapAlt}
             />

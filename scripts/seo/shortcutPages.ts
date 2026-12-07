@@ -37,8 +37,8 @@ const detect = `var u=navigator.userAgent,os=/Mac|iPhone|iPad/.test(u)?'macos':/
 
 export function buildShortcutPages(h: Helpers): PageOut[] {
   const { esc } = h;
-  const caps = (combo: string[]) => combo.map((k) => `<kbd class="keytoken font-fell text-lg">${esc(k)}</kbd>`).join('<span aria-hidden="true">+</span>');
-  const keysHtml = (w: Way) => w.keys.map(caps).join(' <span class="font-ui text-sm">then</span> ');
+  const caps = (combo: string[], size = 'text-lg') => combo.map((k) => `<kbd class="keytoken font-fell ${size}">${esc(k)}</kbd>`).join('<span aria-hidden="true">+</span>');
+  const keysHtml = (w: Way, size?: string) => w.keys.map((c) => caps(c, size)).join(' <span class="font-ui text-sm">then</span> ');
   const keysText = (w: Way) => w.keys.map((c) => c.join(' + ')).join(', then ');
   const first = (s: Shortcut, os: OS) => s.os[os].groups[0]?.ways[0];
 
@@ -64,6 +64,17 @@ export function buildShortcutPages(h: Helpers): PageOut[] {
         return `<td data-os-col="${os}" class="border-t border-ink/30 px-2 py-2 align-top">${w ? `<a class="no-underline" href="${pagePath(os, s)}" aria-label="${esc(`${s.name} on ${OS_NAME[os]}: ${keysText(w)}`)}">${keysHtml(w)}</a>` : ''}</td>`;
       }).join('')}</tr>`,
   ).join('');
+  // Three columns of key caps don't fit a phone, so there each shortcut is a card
+  // with one line per computer instead.
+  const cards = SHORTCUTS.map(
+    (s) =>
+      `<li class="border-t border-ink/30 py-3"><p class="m-0 mb-1.5 font-semibold">${esc(s.name)}</p>${OS_ORDER.map((os) => {
+        const w = first(s, os);
+        return w
+          ? `<a data-os-col="${os}" class="flex flex-wrap items-center gap-x-2 gap-y-1 rounded px-1 py-1.5 no-underline" href="${pagePath(os, s)}"><span class="w-16 shrink-0 font-ui text-sm underline">${OS_NAME[os]}</span><span>${keysHtml(w, 'text-base')}</span></a>`
+          : '';
+      }).join('')}</li>`,
+  ).join('');
   pages.push({
     path: shortcutsPath,
     title: `Keyboard shortcuts for Windows, Mac and Linux | ${h.siteName}`,
@@ -74,7 +85,8 @@ export function buildShortcutPages(h: Helpers): PageOut[] {
       hubTrail,
     ),
     bottom: `<section>
-      <div class="overflow-x-auto"><table class="w-full border-collapse text-sm"><thead><tr><th></th>${OS_ORDER.map(
+      <ul class="m-0 list-none p-0 min-[760px]:hidden">${cards}</ul>
+      <div class="hidden overflow-x-auto min-[760px]:block"><table class="w-full border-collapse text-sm"><thead><tr><th></th>${OS_ORDER.map(
         (os) => `<th scope="col" data-os-col="${os}" class="px-2 py-1.5 text-left font-semibold">${link(shortcutOsPath(os), OS_NAME[os])}<span data-yours hidden> (yours)</span></th>`,
       ).join('')}</tr></thead><tbody>${rows}</tbody></table></div>
       <p class="mt-3 mb-0 text-sm">Where Linux desktops differ, this shows one of GNOME or KDE Plasma. Each page has both.</p>
