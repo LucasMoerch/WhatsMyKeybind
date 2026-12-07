@@ -20,3 +20,12 @@ it('D-GEN-6 every generated file validates and there are at least 100 layouts', 
   SymbolsIndexSchema.parse(JSON.parse(readFileSync(join(DATA, 'symbols-index.json'), 'utf8')));
   LandmarksSchema.parse(JSON.parse(readFileSync(join(DATA, 'landmarks.json'), 'utf8')));
 });
+
+it('each computer has its own landmarks file with only its own keyboards', ({ skip }) => {
+  if (!existsSync(join(DATA, 'layouts-index.json'))) skip('public/data is empty: run `pnpm sync:layouts`');
+  const index = LayoutsIndexSchema.parse(JSON.parse(readFileSync(join(DATA, 'layouts-index.json'), 'utf8')));
+  for (const os of ['windows', 'macos', 'linux'] as const) {
+    const lm = LandmarksSchema.parse(JSON.parse(readFileSync(join(DATA, `landmarks-${os}.json`), 'utf8')));
+    expect(Object.keys(lm.layouts).sort()).toEqual(index.filter((l) => l.os === os).map((l) => l.id).sort());
+  }
+});

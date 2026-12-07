@@ -2,7 +2,8 @@
 // the entry JS (plus any statically imported chunks), its CSS, and the two
 // index files the app fetches on startup. Lazy chunks are not counted.
 import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
 
 export const BUDGET_BYTES = 120 * 1024;
@@ -72,11 +73,20 @@ export function measure(distDir: string): BudgetReport {
 
 const kb = (n: number) => `${(n / 1024).toFixed(2)} KB`;
 
-if (import.meta.url === `file://${process.argv[1]}`) {
-  const report = measure(process.argv[2] ?? 'dist');
+// Compared as URLs so a path with spaces or a symlinked checkout still runs the check
+// instead of quietly exiting 0.
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  const dist = process.argv[2] ?? 'dist';
+  const report = measure(dist);
   for (const f of report.files) console.log(`${kb(f.gzip).padStart(10)}  ${f.file}`);
   console.log(`JS ${kb(report.js)} | CSS ${kb(report.css)} | layouts-index ${kb(report.layoutsIndex)} | symbols-index ${kb(report.symbolsIndex)}`);
   console.log(`Total ${kb(report.total)} of ${kb(BUDGET_BYTES)} budget (gzip -9)`);
+  // Not in the budget, which covers what every visit loads, but worth seeing grow:
+  // a first desktop visit also fetches its computer's landmarks and the question chunk.
+  for (const os of ['windows', 'macos', 'linux']) {
+    const p = join(dist, 'data', `landmarks-${os}.json`);
+    if (existsSync(p)) console.log(`  (first desktop visit also loads data/landmarks-${os}.json, ${kb(gz(p))})`);
+  }
   if (report.total > BUDGET_BYTES) {
     console.error('Initial load budget exceeded');
     process.exit(1);

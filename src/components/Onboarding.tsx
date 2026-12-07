@@ -42,14 +42,14 @@ export default function Onboarding({ index, languages, recheck = false, onDone }
 
   useEffect(() => {
     let live = true;
-    loadLandmarks()
+    loadLandmarks(os)
       .then((lm) => live && setLandmarks(lm))
       .catch(() => live && setFailed(true));
     void chromiumLayoutMap().then((m) => live && setMap(recheck ? null : m));
     return () => {
       live = false;
     };
-  }, [recheck]);
+  }, [recheck, os]);
 
   const guess = useMemo(() => inferLayoutId(os, languages, index), [os, languages, index]);
   const mapped = useMemo(() => (landmarks && map ? prefilterByLayoutMap(map, landmarks, os) : []), [landmarks, map, os]);

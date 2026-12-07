@@ -187,6 +187,10 @@ async function main() {
   writeFileSync(join(OUT, 'layouts-index.json'), JSON.stringify(LayoutsIndexSchema.parse(index)));
   writeFileSync(join(OUT, 'symbols-index.json'), JSON.stringify(symbols));
   writeFileSync(join(OUT, 'landmarks.json'), JSON.stringify(LandmarksSchema.parse(buildLandmarks(layouts))));
+  // The page loads only its own computer's third of this on a first visit.
+  for (const os of ['windows', 'macos', 'linux'] as const) {
+    writeFileSync(join(OUT, `landmarks-${os}.json`), JSON.stringify(LandmarksSchema.parse(buildLandmarks(layouts.filter((l) => l.os === os)))));
+  }
 
   const counts = { macos: 0, windows: 0, linux: 0 };
   for (const e of index) counts[e.os]++;

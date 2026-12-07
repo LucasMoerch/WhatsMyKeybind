@@ -150,7 +150,7 @@ export function App({ page }: { page?: PageSeed } = {}) {
 
   const [notice, setNotice] = useState<Notice | null>(null);
   const [learned, setLearned] = useState<LearnResult | null>(null);
-  const landmarksRef = useRef<Landmarks | null>(null);
+  const landmarksRef = useRef<{ os: OS; lm: Landmarks } | null>(null);
   const typed = useRef<TypedKey[]>([]);
   const nameOf = useCallback((id: string) => (index ? plainName(id, index) : id), [index]);
 
@@ -181,11 +181,12 @@ export function App({ page }: { page?: PageSeed } = {}) {
           setNotice({ text: `What you typed matches a ${nameOf(best)} keyboard, so I switched to it.`, undo: () => setDetected({ ...before, how: 'you' }) });
         }
       };
-      if (landmarksRef.current) evaluate(landmarksRef.current);
+      const os = next.os;
+      if (landmarksRef.current?.os === os) evaluate(landmarksRef.current.lm);
       else
-        void loadLandmarks()
+        void loadLandmarks(os)
           .then((lm) => {
-            landmarksRef.current = lm;
+            landmarksRef.current = { os, lm };
             evaluate(lm);
           })
           .catch(() => undefined);
