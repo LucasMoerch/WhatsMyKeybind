@@ -8,7 +8,7 @@ import type { OS } from './types';
 export type Part = { keys: string[] } | { typed: string[] } | { text: string };
 
 export interface Way {
-  id: 'panel' | 'altcode' | 'viewer' | 'compose' | 'code';
+  id: 'panel' | 'altcode' | 'altx' | 'viewer' | 'compose' | 'code';
   title: string;
   how: Part[];
   /** When it does not work, so nobody blames themselves. */
@@ -24,7 +24,7 @@ const COMPOSE: Record<string, string> = {
   '°': 'o o', '±': '+ -', '×': 'x x', '÷': ': -', '½': '1 2', '¼': '1 4', '¾': '3 4', '€': '= e', '£': 'L -',
   '¥': 'Y =', '¢': 'c |', '§': 's o', '¶': 'p !', '¿': '? ?', '¡': '! !', '²': '^ 2', '³': '^ 3', '¹': '^ 1',
   '“': '< "', '”': '> "', '‘': "< '", '’': "> '", '„': ', "', '≠': '/ =', '→': '- >', '←': '< -', '↑': '| ^',
-  '↓': '| v', '≤': '< =', '≥': '> =', '∞': '8 8', 'µ': 'm u', '·': '. -', '¬': ', -',
+  '↓': '| v', '≤': '< =', '≥': '> =', '∞': '8 8', 'µ': 'm u', '·': '. -', '¬': ', -', '≈': '~ ~', '√': 'v /', '‰': '% o',
   'é': "' e", 'è': '` e', 'ê': '^ e', 'ë': '" e', 'á': "' a", 'à': '` a', 'â': '^ a', 'ä': '" a', 'ã': '~ a',
   'å': 'o a', 'æ': 'a e', 'ç': ', c', 'í': "' i", 'ì': '` i', 'î': '^ i', 'ï': '" i', 'ñ': '~ n', 'ó': "' o",
   'ò': '` o', 'ô': '^ o', 'ö': '" o', 'õ': '~ o', 'ø': '/ o', 'œ': 'o e', 'ú': "' u", 'ù': '` u', 'û': '^ u',
@@ -55,6 +55,13 @@ export function otherWays(char: string, os: OS, name?: string): Way[] {
         title: 'With the number pad',
         how: [{ text: 'Hold ' }, { keys: ['Alt'] }, { text: ', type ' }, { typed: [...digits] }, { text: ' on the number pad, then let go of Alt.' }],
         note: 'The number keys above the letters do not work for this, so it needs a keyboard with a number pad.',
+      });
+    } else {
+      // No Alt code that types the same thing on every Windows language, but Word has its own.
+      ways.push({
+        id: 'altx',
+        title: 'In Word',
+        how: [{ text: 'Type ' }, { typed: [...hexCodepoint(char)] }, { text: ', then press ' }, { keys: ['Alt', 'X'] }, { text: '. Word turns the code into the symbol.' }],
       });
     }
   } else if (os === 'macos') {

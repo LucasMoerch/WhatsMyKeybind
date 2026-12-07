@@ -103,6 +103,8 @@ function categories(ch: string, name: string, gc: string, cp: number): Category[
   if (/^LATIN (SMALL|CAPITAL) LETTER .+ WITH /.test(name)) g.add('accented');
   if (TYPOGRAPHY.has(ch)) g.add('typography');
   if (cp >= 0x391 && cp <= 0x3c9) g.add('greek');
+  // The micro sign is a letter to Unicode, but it is on many keyboards (AltGr + M) and people look for it as a unit.
+  if (cp === 0xb5) g.add('math');
   if (cp >= 0x2300 && cp <= 0x23ff) g.add('technical');
   if (/SUPERSCRIPT|SUBSCRIPT|VULGAR FRACTION/.test(name)) g.add('superscript');
   if (gc === 'Sm' && name.includes('ARROW')) g.add('math');

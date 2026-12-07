@@ -5,6 +5,9 @@ import type { Layout, SymbolEntry } from './types';
 /** The symbols people ask about most, in the order they ask. */
 export const POPULAR = ['@', '€', '$', '£', '¥', '½', '{', '}', '[', ']', '\\', '|', '~', '<', '>', '#', '&', '^', '`', '?'];
 
+/** The maths signs people look up, most of which no keyboard prints. Picking one shows its keys, or the other ways to get it. */
+export const MATH = ['≠', '≤', '≥', '≈', '±', '×', '÷', '√', '∞', 'π', '∑', 'µ', '°', '‰', '²', '³', '½', '¼', '¾'];
+
 const VISIBLE = /^[^\p{C}\p{Z}]$/u;
 
 /** Every single character this layout produces, straight from a key or through an accent key. */

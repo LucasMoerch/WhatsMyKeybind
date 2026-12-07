@@ -2,7 +2,7 @@
 // letters your own keyboard has come first, then what people ask about most, and
 // behind one button everything else the keyboard can type.
 import { useMemo, useState } from 'react';
-import { grouped, ownLetters, POPULAR, typeable } from '../domain/typeable';
+import { grouped, MATH, ownLetters, POPULAR, typeable } from '../domain/typeable';
 import type { Layout, SymbolEntry } from '../domain/types';
 // Not lazy: it is tiny, and waiting for it would show a loading line where the
 // symbols should be unfolding.
@@ -38,6 +38,12 @@ export function SymbolShelf({ layout, symbols, current, onPick }: Props) {
       <div className="flex flex-wrap items-center gap-2">
         <span className="mr-1 text-[15px] tracking-[0.18em] uppercase">Popular</span>
         {popular.map((c) => (
+          <SymbolButton key={c} c={c} on={c === current} onPick={onPick} />
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="mr-1 text-[15px] tracking-[0.18em] uppercase">Math</span>
+        {MATH.map((c) => (
           <SymbolButton key={c} c={c} on={c === current} onPick={onPick} />
         ))}
       </div>
