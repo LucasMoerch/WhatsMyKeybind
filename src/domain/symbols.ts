@@ -5,13 +5,13 @@ import type { SymbolEntry, SymbolsIndex } from './types';
 export function adHocSymbol(text: string): SymbolEntry | null {
   const cps = Array.from(text);
   if (cps.length !== 1 || !cps[0]) return null;
-  const cp = hexCodepoint(cps[0]);
-  return { c: cps[0], cp, n: `U+${cp}`, a: [], g: [] };
+  return { c: cps[0], n: `U+${hexCodepoint(cps[0])}`, a: [], g: [] };
 }
 
 function score(e: SymbolEntry, q: string, lower: string, hex: string | null): number {
   if (e.c === q) return 1000;
-  if (hex && e.cp === hex) return 900;
+  // The code point is worked out from the glyph, the index doesn't store it.
+  if (hex && hexCodepoint(e.c) === hex) return 900;
   const name = e.n.toLowerCase();
   let best = 0;
   if (e.a.includes(lower)) best = Math.max(best, 850);
@@ -54,7 +54,7 @@ export function searchSymbols(index: SymbolsIndex, query: string, limit = 60): S
       if (e) scored.push({ e, s: 700 });
     }
   }
-  scored.sort((a, b) => b.s - a.s || a.e.cp.localeCompare(b.e.cp));
+  scored.sort((a, b) => b.s - a.s || (a.e.c.codePointAt(0) ?? 0) - (b.e.c.codePointAt(0) ?? 0));
   const results = scored.slice(0, limit).map((x) => x.e);
 
   // A single typed glyph always resolves, indexed or not.

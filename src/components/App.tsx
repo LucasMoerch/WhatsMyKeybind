@@ -268,7 +268,7 @@ export function App({ page }: { page?: PageSeed } = {}) {
         <div className={`${INTER} -mt-2 flex flex-wrap items-center gap-2 text-sm`}>
           <span>Or:</span>
           {others.map((o) => (
-            <SymbolButton key={o.cp} c={o.c} on={false} onPick={pickSymbol} label={`${o.c} ${o.n}`} />
+            <SymbolButton key={o.c} c={o.c} on={false} onPick={pickSymbol} label={`${o.c} ${o.n}`} />
           ))}
         </div>
       )}

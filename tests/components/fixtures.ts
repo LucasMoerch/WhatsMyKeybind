@@ -13,15 +13,14 @@ export const layoutsIndex: LayoutsIndex = LAYOUT_IDS.map((id) => {
     locale: l.locale,
     region: null,
     defaultShape: id.includes('-en') || id === 'linux-us' ? 'ansi' : 'iso',
-    file: `layouts/${id}.json`,
   };
 });
 
 export const symbolsIndex: SymbolsIndex = [
-  { c: '@', cp: '0040', n: 'COMMERCIAL AT', a: ['at', 'at sign', 'snabel-a'], g: ['punctuation'] },
-  { c: '{', cp: '007B', n: 'LEFT CURLY BRACKET', a: ['curly brace'], g: ['brackets'] },
-  { c: 'ê', cp: '00EA', n: 'LATIN SMALL LETTER E WITH CIRCUMFLEX', a: [], g: ['accented'] },
-  { c: '✓', cp: '2713', n: 'CHECK MARK', a: ['check'], g: [] },
+  { c: '@', n: 'COMMERCIAL AT', a: ['at', 'at sign', 'snabel-a'], g: ['punctuation'] },
+  { c: '{', n: 'LEFT CURLY BRACKET', a: ['curly brace'], g: ['brackets'] },
+  { c: 'ê', n: 'LATIN SMALL LETTER E WITH CIRCUMFLEX', a: [], g: ['accented'] },
+  { c: '✓', n: 'CHECK MARK', a: ['check'], g: [] },
 ];
 
 /** fetch stub that serves the fixture data; `fail` makes matching URLs fail. */

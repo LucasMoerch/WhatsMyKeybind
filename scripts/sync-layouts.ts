@@ -131,7 +131,6 @@ async function main() {
       locale: layout.locale,
       region,
       defaultShape: defaultShapeFor(layout.os, layout.locale, region, variant ?? layout.id, Object.keys(layout.keys)),
-      file: `layouts/${layout.id}.json`,
     });
   };
 

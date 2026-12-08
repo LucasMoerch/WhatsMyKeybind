@@ -13,7 +13,7 @@ it('D-GEN-6 every generated file validates and there are at least 100 layouts', 
   const index = LayoutsIndexSchema.parse(JSON.parse(readFileSync(join(DATA, 'layouts-index.json'), 'utf8')));
   expect(index.length).toBeGreaterThanOrEqual(100);
   for (const entry of index) {
-    const layout = LayoutSchema.parse(JSON.parse(readFileSync(join(DATA, entry.file), 'utf8')));
+    const layout = LayoutSchema.parse(JSON.parse(readFileSync(join(DATA, 'layouts', `${entry.id}.json`), 'utf8')));
     expect(layout.id).toBe(entry.id);
     expect(layout.os).toBe(entry.os);
   }

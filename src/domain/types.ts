@@ -30,7 +30,6 @@ export interface LayoutIndexEntry {
   locale: string;
   region: string | null;
   defaultShape: PhysicalShape;
-  file: string;
 }
 export type LayoutsIndex = LayoutIndexEntry[];
 
@@ -68,7 +67,6 @@ export type Category = (typeof CATEGORIES)[number];
 
 export interface SymbolEntry {
   c: string;
-  cp: string;
   n: string;
   a: string[];
   g: Category[];

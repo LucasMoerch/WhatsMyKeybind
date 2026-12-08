@@ -151,7 +151,7 @@ export function buildSymbolsIndex(input: BuildSymbolsInput): SymbolEntry[] {
     };
     (CURATED[ch] ?? []).forEach(add);
     for (const lang of input.annotations) (lang.get(ch) ?? []).forEach(add);
-    out.push({ c: ch, cp: cp.toString(16).toUpperCase().padStart(4, '0'), n: name, a: aliases, g });
+    out.push({ c: ch, n: name, a: aliases, g });
   }
   return out;
 }

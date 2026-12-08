@@ -35,7 +35,7 @@ export class Data {
     if (!l) {
       const entry = this.index.find((e) => e.id === id);
       if (!entry) throw new Error(`Unknown layout ${id}. Check scripts/seo/catalog.ts against layouts-index.json.`);
-      l = LayoutSchema.parse(JSON.parse(readFileSync(join(this.dataDir, entry.file), 'utf8')));
+      l = LayoutSchema.parse(JSON.parse(readFileSync(join(this.dataDir, 'layouts', `${entry.id}.json`), 'utf8')));
       this.layouts.set(id, l);
     }
     return l;

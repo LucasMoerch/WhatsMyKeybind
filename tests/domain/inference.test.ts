@@ -8,7 +8,7 @@ import { layout } from '../helpers';
 const ids = ['macos-da', 'macos-en', 'windows-da', 'windows-en', 'windows-en-extended', 'linux-dk', 'linux-us'];
 const index: LayoutsIndex = ids.map((id) => {
   const l = layout(id);
-  return { id, os: l.os, name: l.name, locale: l.locale, region: null, defaultShape: id.includes('-en') || id === 'linux-us' ? 'ansi' : 'iso', file: `layouts/${id}.json` };
+  return { id, os: l.os, name: l.name, locale: l.locale, region: null, defaultShape: id.includes('-en') || id === 'linux-us' ? 'ansi' : 'iso' };
 });
 
 describe('inference', () => {

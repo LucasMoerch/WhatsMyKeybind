@@ -30,7 +30,7 @@ describe('symbols index builder', () => {
     const index = buildSymbolsIndex({ unicodeData: parseUnicodeData(UNICODE_DATA), annotations: [parseAnnotations(DA)] });
     expect(SymbolsIndexSchema.safeParse(index).success).toBe(true);
     const at = index.find((e) => e.c === '@');
-    expect(at).toMatchObject({ cp: '0040', n: 'COMMERCIAL AT', g: ['punctuation'] });
+    expect(at).toMatchObject({ n: 'COMMERCIAL AT', g: ['punctuation'] });
     expect(at?.a).toEqual(expect.arrayContaining(['snabel-a', 'at sign']));
     expect(index.find((e) => e.c === '{')?.g).toContain('brackets');
     expect(index.find((e) => e.c === 'ø')?.g).toEqual(expect.arrayContaining(['nordic', 'accented']));

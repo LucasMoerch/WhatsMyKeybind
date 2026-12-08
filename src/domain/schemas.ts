@@ -41,7 +41,6 @@ export const LayoutIndexEntrySchema = z.strictObject({
   locale: nonEmpty,
   region: z.nullable(z.string().check(z.regex(/^([A-Z]{2}|[0-9]{3})$/))),
   defaultShape: ShapeSchema,
-  file: z.string().check(z.regex(/^layouts\/[a-z0-9-]+\.json$/)),
 });
 
 export const LayoutsIndexSchema = z.array(LayoutIndexEntrySchema).check(
@@ -64,7 +63,6 @@ export const LayoutSchema = z.strictObject({
 
 export const SymbolEntrySchema = z.strictObject({
   c: nonEmpty,
-  cp: z.string().check(z.regex(/^[0-9A-F]{4,6}$/)),
   n: nonEmpty,
   a: z.array(nonEmpty),
   g: z.array(z.enum(CATEGORIES)),

@@ -33,4 +33,5 @@ export const loadLayoutsIndex = (): Promise<LayoutsIndex> => load('layouts-index
 export const loadSymbolsIndex = (): Promise<SymbolsIndex> => load('symbols-index.json', SymbolsIndexSchema);
 /** One file per computer: a visitor only ever needs the keyboards of their own. */
 export const loadLandmarks = (os: OS): Promise<Landmarks> => load(`landmarks-${os}.json`, LandmarksSchema);
-export const loadLayout = (entry: LayoutIndexEntry): Promise<Layout> => load(entry.file, LayoutSchema);
+// The file name is always the id, so the index doesn't spend bytes repeating it.
+export const loadLayout = (entry: LayoutIndexEntry): Promise<Layout> => load(`layouts/${entry.id}.json`, LayoutSchema);
