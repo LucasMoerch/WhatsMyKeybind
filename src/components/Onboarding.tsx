@@ -139,7 +139,8 @@ export default function Onboarding({ index, languages, recheck = false, onDone }
       take(e.code, e.key, e.shiftKey);
     };
   });
-  useEffect(() => {
+  // Same reason as above: in place before the first clue shows, not a frame later.
+  useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => onKeyRef.current(e);
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);

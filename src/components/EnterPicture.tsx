@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 
 /** The right end of the keyboard: Backspace, the key next to Enter, and Enter itself. */
 export function EnterPicture({ wide, className = 'h-14' }: { wide: boolean; className?: string }) {
@@ -33,12 +33,15 @@ export function useOneOrTwo(onAnswer: (wide: boolean) => void) {
   // Added once, reading the latest callback: re-adding per render drops real presses
   // (see the note in Onboarding).
   const latest = useRef(onAnswer);
-  useEffect(() => {
+  // Both are layout effects so the listener is there as soon as the question is on
+  // screen. With plain effects there was a short gap after the first paint where a
+  // quick press of 1 or 2 went nowhere (and the unit test for it failed now and then).
+  useLayoutEffect(() => {
     latest.current = onAnswer;
   });
   // Matched on the physical key, so it works on
   // keyboards like French where the digits need Shift.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.target instanceof HTMLElement && e.target.closest('input, textarea, select, [contenteditable]')) return;

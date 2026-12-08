@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { TypedKey } from '../domain/inference';
 
 export interface KeySnapshot extends TypedKey {
@@ -26,11 +26,14 @@ export function useKeyTracker(onKey?: (k: KeySnapshot) => void) {
   const [pressed, setPressed] = useState<string[]>([]);
   const [last, setLast] = useState<KeySnapshot | null>(null);
   const cb = useRef(onKey);
-  useEffect(() => {
+  // Layout effects, not plain ones. A plain effect runs a moment after the page is
+  // drawn, so a key pressed right after the keyboard was detected still reached the
+  // old callback, which hadn't seen the detection yet and threw the press away.
+  useLayoutEffect(() => {
     cb.current = onKey;
   });
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const down = (e: KeyboardEvent) => {
       if (!e.code) return;
       const snap = snapshot(e);
