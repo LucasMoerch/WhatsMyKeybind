@@ -2,26 +2,26 @@ import { useEffect, useRef } from 'react';
 
 /** The right end of the keyboard: Backspace, the key next to Enter, and Enter itself. */
 export function EnterPicture({ wide, className = 'h-14' }: { wide: boolean; className?: string }) {
-  const k = { fill: 'none', stroke: '#4A2E14', strokeWidth: 2 } as const;
+  const k = { fill: 'none', className: 'stroke-ink', strokeWidth: 2 } as const;
   return (
     <svg viewBox="0 0 120 72" className={`mx-auto mb-1 block w-auto ${className}`} aria-hidden="true">
       <rect x="40" y="2" width="78" height="20" rx="4" {...k} />
       {/* Names on the two keys everyone can find, so the pictures read as a keyboard. */}
-      <text x="79" y="16" textAnchor="middle" fontSize="10" fill="#4A2E14">
+      <text x="79" y="16" textAnchor="middle" fontSize="10" className="fill-ink">
         Backspace
       </text>
       {wide ? (
         <>
-          <rect x="62" y="26" width="56" height="20" rx="4" {...k} fill="#F2C9BF" />
-          <rect x="44" y="50" width="74" height="20" rx="4" {...k} fill="#FFF6DC" />
+          <rect x="62" y="26" width="56" height="20" rx="4" {...k} className="fill-ask stroke-ink" />
+          <rect x="44" y="50" width="74" height="20" rx="4" {...k} className="fill-hi stroke-ink" />
         </>
       ) : (
         <>
-          <path d="M84 26h30q4 0 4 4v36q0 4-4 4h-22q-4 0-4-4v-16h-4q-4 0-4-4v-16q0-4 4-4z" {...k} fill="#FFF6DC" />
-          <rect x="60" y="50" width="22" height="20" rx="4" {...k} fill="#F2C9BF" />
+          <path d="M84 26h30q4 0 4 4v36q0 4-4 4h-22q-4 0-4-4v-16h-4q-4 0-4-4v-16q0-4 4-4z" {...k} className="fill-hi stroke-ink" />
+          <rect x="60" y="50" width="22" height="20" rx="4" {...k} className="fill-ask stroke-ink" />
         </>
       )}
-      <text x={wide ? 81 : 103} y="64" textAnchor="middle" fontSize="10" fill="#4A2E14">
+      <text x={wide ? 81 : 103} y="64" textAnchor="middle" fontSize="10" className="fill-ink">
         Enter
       </text>
     </svg>

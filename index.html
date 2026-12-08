@@ -8,7 +8,8 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <!-- Safari ignores SVG here, so the home screen icon is a PNG. -->
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <meta name="theme-color" content="#E9D7B0" />
+    <meta name="theme-color" content="#E9D7B0" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#2B2118" media="(prefers-color-scheme: dark)" />
     <!--seo:head-->
   </head>
   <body>
@@ -19,10 +20,10 @@
         <h1 class="m-0 font-normal">
           <!--seo:logo-->
           <svg viewBox="0 0 370 64" fill="none" role="img" aria-label="What's my keybind" class="block h-auto w-[200px] min-[760px]:w-[240px]">
-            <rect x="4" y="8" width="56" height="52" rx="10" fill="#D9C08E" stroke="#4A2E14" stroke-width="4" />
-            <rect x="12" y="8" width="40" height="38" rx="7" fill="#F4E7C8" stroke="#4A2E14" stroke-width="4" />
-            <path d="M23 18 L41 36 M41 18 L23 36" stroke="#B3261E" stroke-width="6" stroke-linecap="round" />
-            <text x="76" y="44" font-family="'IM Fell English', Georgia, serif" font-size="34" fill="#4A2E14">What's my keybind<tspan fill="#B3261E">.</tspan></text>
+            <rect x="4" y="8" width="56" height="52" rx="10" class="fill-cap stroke-ink" stroke-width="4" />
+            <rect x="12" y="8" width="40" height="38" rx="7" class="fill-legend stroke-ink" stroke-width="4" />
+            <path d="M23 18 L41 36 M41 18 L23 36" class="stroke-mark" stroke-width="6" stroke-linecap="round" />
+            <text x="76" y="44" font-family="'IM Fell English', Georgia, serif" font-size="34" class="fill-ink">What's my keybind<tspan class="fill-mark">.</tspan></text>
           </svg>
           <!--/seo:logo-->
         </h1>

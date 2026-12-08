@@ -3,7 +3,8 @@
 /* The prerendered pages are written by these scripts, so their classes live there. */
 @source '../scripts/seo';
 
-/* One old map: paper, brown ink, and red only for what to press. Light only for now. */
+/* One old map: paper, brown ink, and red only for what to press. Every colour on the
+   page comes from these, so the night version below only has to swap them. */
 @theme {
   --color-paper: #e9d7b0;
   --color-legend: #f4e7c8;
@@ -11,19 +12,49 @@
   --color-ink: #4a2e14;
   --color-mark: #b3261e;
   --color-link: #7a2a12;
+  /* The key a first-visit question asks about. */
+  --color-ask: #f2c9bf;
+  /* The skirt of the keycap in the logo. */
+  --color-cap: #d9c08e;
   --font-fell: 'IM Fell English', Georgia, serif;
   --font-hand: 'Caveat', cursive;
   --font-ui: 'Inter', system-ui, sans-serif;
 }
 
 :root {
-  color-scheme: light;
+  color-scheme: light dark;
+  /* Used straight from CSS rather than through a class, so they live outside the theme. */
+  /* The margin around the chart, a shade darker than the chart itself. */
+  --color-margin: #d9c495;
+  /* The faint lines and the handled-paper shadow on the chart. */
+  --grid: rgb(74 46 20 / 0.14);
+  --edge: rgb(120 80 30 / 0.22);
+  --shadow: rgb(74 46 20 / 0.25);
+}
+
+/* The same map read by lamplight: dark leather paper, pale ink, and a lighter red so
+   the X still stands out. Follows the computer's own light or dark setting, with no
+   switch to find. Every pair here keeps at least 4.5:1 contrast for text. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-paper: #2b2118;
+    --color-legend: #362a1e;
+    --color-hi: #45362a;
+    --color-ink: #efdfbf;
+    --color-mark: #ff8a75;
+    --color-link: #f5b48f;
+    --color-ask: #6b2f27;
+    --color-cap: #6a5238;
+    --color-margin: #1d1610;
+    --grid: rgb(239 223 191 / 0.07);
+    --edge: rgb(0 0 0 / 0.4);
+    --shadow: rgb(0 0 0 / 0.45);
+  }
 }
 
 body {
   margin: 0;
-  /* The margin around the chart, a shade darker than the chart itself. */
-  background: #d9c495;
+  background: var(--color-margin);
   color: var(--color-ink);
   font-family: var(--font-fell);
 }
@@ -54,9 +85,9 @@ input[type='search']::-webkit-search-decoration {
   border: 3px double var(--color-ink);
   background-color: var(--color-paper);
   background-image:
-    radial-gradient(ellipse at center, transparent 55%, rgb(120 80 30 / 0.22) 100%),
-    repeating-linear-gradient(0deg, transparent 0 79px, rgb(74 46 20 / 0.14) 79px 80px),
-    repeating-linear-gradient(90deg, transparent 0 79px, rgb(74 46 20 / 0.14) 79px 80px);
+    radial-gradient(ellipse at center, transparent 55%, var(--edge) 100%),
+    repeating-linear-gradient(0deg, transparent 0 79px, var(--grid) 79px 80px),
+    repeating-linear-gradient(90deg, transparent 0 79px, var(--grid) 79px 80px);
 }
 
 /* A letter or digit in a sentence, drawn as the key it names. */

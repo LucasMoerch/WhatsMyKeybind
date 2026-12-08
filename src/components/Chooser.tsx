@@ -68,7 +68,7 @@ export default function Chooser({ index, value, keys, onUse, onKeys, onClose }: 
           <TreasureMap keys={keys} os={os} shape={value.shape} layout={null} fog={{ ask: '', landmarks: [] }} label="" />
         </div>
       </div>
-      <section aria-labelledby="choose-heading" className="relative flex w-full max-w-[620px] flex-col gap-6 border-2 border-ink bg-legend p-7 shadow-[6px_8px_0_rgb(74_46_20/0.25)]">
+      <section aria-labelledby="choose-heading" className="relative flex w-full max-w-[620px] flex-col gap-6 border-2 border-ink bg-legend p-7 shadow-[6px_8px_0_var(--shadow)]">
         <div className="flex items-start justify-between gap-4">
           <h2 id="choose-heading" ref={heading} tabIndex={-1} className="m-0 text-4xl font-normal outline-none">
             Which map is yours?

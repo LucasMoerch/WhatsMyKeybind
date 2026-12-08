@@ -41,7 +41,7 @@ test.describe('on Linux', () => {
   test('E-0 without a layout map, the clues find Linux Danish and @ is AltGr + 2', async ({ page }) => {
     // Headless Chromium returns an empty layout map and WebKit has none, so both ask.
     await expect(page.getByRole('heading', { name: 'Press the key just right of P' })).toBeVisible();
-    await expect(key(page, 'BracketLeft').locator('path').first()).toHaveAttribute('fill', '#F2C9BF');
+    await expect(key(page, 'BracketLeft').locator('path').first()).toHaveClass(/fill-ask/);
     // An English browser on a Danish layout. An AltGr press is set aside, not counted.
     await press(page, 'Digit2', '@', true);
     await expect(page.getByRole('alert')).toContainText('AltGr');

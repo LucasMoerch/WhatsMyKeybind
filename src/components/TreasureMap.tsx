@@ -33,8 +33,6 @@ interface Props {
 const P = 49; // pitch of one key unit, in drawing units
 const G = 7; // gap between keys
 const NAMED = /^(Shift|Control|Alt|Meta|ContextMenu)/;
-const INK = '#4A2E14';
-const RED = '#B3261E';
 
 // Uneven corners so the outlines look drawn by hand, not by a computer.
 function keyPath(x: number, y: number, w: number, h: number): string {
@@ -70,13 +68,13 @@ function ChartUnder({ width, height, small }: { width: number; height: number; s
       {!small &&
         Array.from({ length: 16 }, (_, i) => {
           const a = (i * Math.PI) / 8;
-          return <line key={i} x1={r.cx} y1={r.cy} x2={r.cx + 2400 * Math.cos(a)} y2={r.cy + 2400 * Math.sin(a)} stroke={INK} strokeWidth={0.7} opacity={0.28} />;
+          return <line key={i} x1={r.cx} y1={r.cy} x2={r.cx + 2400 * Math.cos(a)} y2={r.cy + 2400 * Math.sin(a)} className="stroke-ink" strokeWidth={0.7} opacity={0.28} />;
         })}
       {/* The keys get their own sheet so the bearing lines never cut through them. */}
-      <rect x={-14} y={-14} width={width + 28} height={height + 28} fill="rgb(244 231 200 / 0.85)" stroke={INK} strokeWidth={1.5} />
+      <rect x={-14} y={-14} width={width + 28} height={height + 28} className="fill-legend/85 stroke-ink" strokeWidth={1.5} />
       {!small &&
         Array.from({ length: 15 }, (_, i) => (
-          <text key={i} x={i * P + 17} y={-18} fontSize={11} fill={INK} opacity={0.6} fontFamily="Inter, system-ui, sans-serif">
+          <text key={i} x={i * P + 17} y={-18} fontSize={11} className="fill-ink" opacity={0.6} fontFamily="Inter, system-ui, sans-serif">
             {i + 1}
           </text>
         ))}
@@ -90,12 +88,12 @@ function ChartOver({ width, height, small }: { width: number; height: number; sm
   return (
     <g>
       <g transform={`translate(${r.x} ${r.y}) scale(${r.size / 100})`}>
-        <circle cx="50" cy="50" r="34" fill="#F4E7C8" stroke={INK} strokeWidth="1.5" />
-        <circle cx="50" cy="50" r="30" fill="none" stroke={INK} strokeWidth="0.8" />
-        <path d="M50 8 L56 44 L92 50 L56 56 L50 92 L44 56 L8 50 L44 44 Z" fill={INK} />
-        <path d="M50 22 L53 47 L78 50 L53 53 L50 78 L47 53 L22 50 L47 47 Z" fill="#F4E7C8" transform="rotate(45 50 50)" />
-        <path d="M50 8 L56 44 L44 44 Z" fill={RED} />
-        <text x="50" y="6" textAnchor="middle" fontFamily="'IM Fell English', Georgia, serif" fontSize="12" fill={INK}>
+        <circle cx="50" cy="50" r="34" className="fill-legend stroke-ink" strokeWidth="1.5" />
+        <circle cx="50" cy="50" r="30" fill="none" className="stroke-ink" strokeWidth="0.8" />
+        <path d="M50 8 L56 44 L92 50 L56 56 L50 92 L44 56 L8 50 L44 44 Z" className="fill-ink" />
+        <path d="M50 22 L53 47 L78 50 L53 53 L50 78 L47 53 L22 50 L47 47 Z" className="fill-legend" transform="rotate(45 50 50)" />
+        <path d="M50 8 L56 44 L44 44 Z" className="fill-mark" />
+        <text x="50" y="6" textAnchor="middle" fontFamily="'IM Fell English', Georgia, serif" fontSize="12" className="fill-ink">
           N
         </text>
       </g>
@@ -144,19 +142,19 @@ export function TreasureMap({ keys, os, shape, layout, marks = [], symbol, press
           const solid = hot || fog?.landmarks.includes(k.code) || pressed.includes(k.code);
           const faint = fog ? !solid : marks.length > 0 && !solid;
           const text = small ? '' : label(k, os, shape, layout);
-          const fill = fog?.ask === k.code ? '#F2C9BF' : marked.has(k.code) ? '#FFF6DC' : pressed.includes(k.code) ? '#F4E7C8' : 'none';
+          // Classes rather than fill colours, so the night palette can swap them.
+          const fill = fog?.ask === k.code ? 'fill-ask' : marked.has(k.code) ? 'fill-hi' : pressed.includes(k.code) ? 'fill-legend' : 'fill-none';
           return (
             <g key={k.id} data-code={k.code} data-state={marked.has(k.code) ? 'mark' : pressed.includes(k.code) ? 'pressed' : 'none'} opacity={faint ? 0.3 : 1}>
               <path
                 d={k.isoEnter ? isoEnterPath(x, y, w, h) : keyPath(x, y, w, h)}
-                fill={fill}
-                stroke={INK}
+                className={`${fill} stroke-ink`}
                 strokeWidth={hot ? 3 : 2}
                 strokeDasharray={fog && !solid ? '4 5' : undefined}
               />
               {/* Long names only clutter the faded keys, so they show only where they matter. */}
               {text && (text.length === 1 || solid) && (
-                <text x={x + 6} y={marked.has(k.code) ? y + 15 : y + h - 7} fontSize={text.length > 2 || marked.has(k.code) ? 12 : 17} fill={INK} fontFamily="'IM Fell English', Georgia, serif">
+                <text x={x + 6} y={marked.has(k.code) ? y + 15 : y + h - 7} fontSize={text.length > 2 || marked.has(k.code) ? 12 : 17} className="fill-ink" fontFamily="'IM Fell English', Georgia, serif">
                   {text}
                 </text>
               )}
@@ -167,13 +165,13 @@ export function TreasureMap({ keys, os, shape, layout, marks = [], symbol, press
                   textAnchor={tight(k) ? 'start' : 'end'}
                   fontSize={tight(k) ? 15 : 16}
                   fontWeight={700}
-                  fill={RED}
+                  className="fill-mark"
                 >
                   {symbol}
                 </text>
               )}
               {fog?.ask === k.code && (
-                <text x={x + w / 2} y={y + h / 2 + 7} textAnchor="middle" fontSize={22} fill={RED} fontFamily="Caveat, cursive" fontWeight={700}>
+                <text x={x + w / 2} y={y + h / 2 + 7} textAnchor="middle" fontSize={22} className="fill-mark" fontFamily="Caveat, cursive" fontWeight={700}>
                   ?
                 </text>
               )}
@@ -188,7 +186,7 @@ export function TreasureMap({ keys, os, shape, layout, marks = [], symbol, press
             <mask id="trail-reveal" maskUnits="userSpaceOnUse">
               <path d={trail} pathLength={1} className="trail-draw" fill="none" stroke="#fff" strokeWidth={14} strokeLinecap="round" />
             </mask>
-            <path d={trail} mask="url(#trail-reveal)" fill="none" stroke={RED} strokeWidth={3} strokeDasharray="10 7" strokeLinecap="round" />
+            <path d={trail} mask="url(#trail-reveal)" fill="none" className="stroke-mark" strokeWidth={3} strokeDasharray="10 7" strokeLinecap="round" />
           </g>
         )}
         {marks.map((m) => {
@@ -197,7 +195,7 @@ export function TreasureMap({ keys, os, shape, layout, marks = [], symbol, press
           const c = spot(k);
           if (tight(k))
             return (
-              <g key={`${m.code}-${m.n}`} fill={RED} fontFamily="Caveat, cursive" fontWeight={700}>
+              <g key={`${m.code}-${m.n}`} className="fill-mark" fontFamily="Caveat, cursive" fontWeight={700}>
                 <text x={c.x} y={c.y + 13} textAnchor="middle" fontSize={28}>
                   X
                 </text>
@@ -207,7 +205,7 @@ export function TreasureMap({ keys, os, shape, layout, marks = [], symbol, press
               </g>
             );
           return (
-            <g key={`${m.code}-${m.n}`} fill={RED} fontFamily="Caveat, cursive" fontWeight={700}>
+            <g key={`${m.code}-${m.n}`} className="fill-mark" fontFamily="Caveat, cursive" fontWeight={700}>
               <text x={c.x} y={c.y + (small ? 16 : 20)} textAnchor="middle" fontSize={small ? 64 : 38}>
                 X
               </text>
@@ -223,9 +221,9 @@ export function TreasureMap({ keys, os, shape, layout, marks = [], symbol, press
             if (!k) return null;
             const c = centre(k);
             return (
-              <g fill="none" stroke={RED}>
+              <g fill="none" className="stroke-mark">
                 <circle cx={c.x} cy={c.y} r={34} strokeWidth={2.5} strokeDasharray="5 6" />
-                <text x={c.x + 40} y={c.y - 30} fill={RED} stroke="none" fontSize={30} fontFamily="Caveat, cursive" fontWeight={700}>
+                <text x={c.x + 40} y={c.y - 30} className="fill-mark" stroke="none" fontSize={30} fontFamily="Caveat, cursive" fontWeight={700}>
                   this one?
                 </text>
               </g>

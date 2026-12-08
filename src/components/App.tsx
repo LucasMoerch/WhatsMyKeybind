@@ -261,7 +261,7 @@ export function App({ page }: { page?: PageSeed } = {}) {
           autoComplete="off"
           spellCheck={false}
           onChange={(e) => setQuery(e.target.value)}
-          className={`${CAVEAT} h-[72px] w-full min-w-0 cursor-text rounded-[8px_12px_9px_11px] border-2 border-dashed border-ink bg-hi px-3 outline-none placeholder:font-ui placeholder:text-base placeholder:font-normal placeholder:text-ink/60 focus:border-solid focus:border-mark focus:shadow-[0_0_0_3px_rgb(179_38_30/0.2)] ${Array.from(query).length > 1 ? 'text-3xl' : 'text-[56px] leading-none'}`}
+          className={`${CAVEAT} h-[72px] w-full min-w-0 cursor-text rounded-[8px_12px_9px_11px] border-2 border-dashed border-ink bg-hi px-3 outline-none placeholder:font-ui placeholder:text-base placeholder:font-normal placeholder:text-ink/60 focus:border-solid focus:border-mark focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--color-mark)_20%,transparent)] ${Array.from(query).length > 1 ? 'text-3xl' : 'text-[56px] leading-none'}`}
         />
       </label>
       {others.length > 0 && (

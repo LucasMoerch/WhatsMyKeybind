@@ -64,7 +64,7 @@ describe('detecting the keyboard', () => {
     expect(screen.getByText(/Clue 1/)).toBeVisible();
     expect(screen.getByTestId('onboard-why')).toHaveTextContent('Nothing is saved.');
     // The key it asks about is the one marked on the map.
-    expect(document.querySelector('[data-code="Semicolon"] path')?.getAttribute('fill')).toBe('#F2C9BF');
+    expect(document.querySelector('[data-code="Semicolon"] path')?.getAttribute('class')).toContain('fill-ask');
     // AltGr presses must not throw it off (Linux reports altKey false here)
     fireEvent.keyDown(window, { code: 'Digit2', key: '@', modifierAltGraph: true });
     expect(screen.getByRole('alert')).toHaveTextContent(/AltGr/);
