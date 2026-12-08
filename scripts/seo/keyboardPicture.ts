@@ -215,7 +215,7 @@ function symbolFor(board: Board, os: OS, esc: (s: string) => string): string {
       return `<path data-k="${k.code}" data-p="${r1(b.x)} ${r1(b.y)}" d="${keyPath(r1(b.x), r1(b.y), r1(b.w), r1(b.h))}"/>${text}`;
     })
     .join('');
-  return `<symbol id="${id}" overflow="visible"><g class="fill-none stroke-ink" stroke-width="1.5" opacity="0.4">${keys.replace(/<text[^>]*>.*?<\/text>/g, '')}</g><g class="fill-ink" opacity="0.62" text-anchor="middle" font-family="Inter, system-ui, sans-serif">${(keys.match(/<text[^>]*>.*?<\/text>/g) ?? []).join('')}</g></symbol>`;
+  return `<symbol id="${id}" overflow="visible"><g class="fill-none stroke-ink" stroke-width="1.5" opacity="0.4">${keys.replace(/<text[^>]*>.*?<\/text>/g, '')}</g><g class="fill-faint" text-anchor="middle" font-family="Inter, system-ui, sans-serif">${(keys.match(/<text[^>]*>.*?<\/text>/g) ?? []).join('')}</g></symbol>`;
 }
 
 const symbolId = (board: Board, os: OS) => `kb-${board === 'mac' ? 'mac' : `${board}-${os}`}`;
@@ -296,6 +296,9 @@ export function picturer(os: OS, esc: (s: string) => string): Picturer {
       const crop = { x: (c0 * P) / vw, w: (Math.min(c1 * P - G + 26, vw) - c0 * P) / vw };
       const cutL = c0 > 0;
       const cutR = c1 < width;
+      // Keys far apart (Win and PrtScn) would still leave the zoom showing nearly the
+      // whole board, so a phone gets one close-up piece per group of keys instead.
+      const parts = c1 - c0 > SPLIT_OVER ? pieces(marked.map((m) => m.key), keys, width, top / P) : [];
 
       const centre = (k: Key) => {
         const b = box(k);
@@ -332,12 +335,87 @@ export function picturer(os: OS, esc: (s: string) => string): Picturer {
         drawn++ === 0
           ? html
           : `<details class="group"><summary class="w-fit cursor-pointer list-none font-ui text-sm text-link underline hover:text-mark [&::-webkit-details-marker]:hidden"><span class="group-open:hidden">Show on the keyboard</span><span class="hidden group-open:inline">Hide the keyboard</span></summary><div class="mt-2">${html}</div></details>`;
-      return fold(`<figure class="kbpic${cutL ? ' kb-cl' : ''}${cutR ? ' kb-cr' : ''}" style="--kx:${crop.x.toFixed(3)};--kw:${crop.w.toFixed(3)};max-width:${Math.round((600 * width) / 15)}px">
-<div class="kb-v"><svg viewBox="${vb}" aria-hidden="true" focusable="false"><use href="#${symbolId(board, os)}"/>${trail ? `<path data-trail data-seq="${JSON.stringify(seq)}" d="${trail}" fill="none" class="stroke-mark" stroke-width="3" stroke-dasharray="9 7" stroke-linecap="round"/>` : ''}${keysSvg}</svg></div>
+      const inner = `<use href="#${symbolId(board, os)}"/>${trail ? `<path data-trail data-seq="${JSON.stringify(seq)}" d="${trail}" fill="none" class="stroke-mark" stroke-width="3" stroke-dasharray="9 7" stroke-linecap="round"/>` : ''}${keysSvg}`;
+      // Each piece is its own copy of the drawing with a tighter viewBox. data-i says
+      // which marked keys it is about, so the script can follow them if a letter moves.
+      const piecesHtml = parts.length
+        ? `<div class="kb-pieces" aria-hidden="true">${parts
+            .map(
+              (pc) =>
+                `<div class="kb-piece${pc.x0 > 0 ? ' kb-cl' : ''}${pc.x1 < width ? ' kb-cr' : ''}">${parts.length > 1 ? `<p class="kb-where">${pc.where}</p>` : ''}<svg viewBox="${pc.vb}" data-i="${pc.idx.join(',')}" focusable="false">${inner}</svg></div>`,
+            )
+            .join('')}</div>`
+        : '';
+      return fold(`<figure class="kbpic${cutL ? ' kb-cl' : ''}${cutR ? ' kb-cr' : ''}${parts.length ? ' kb-split' : ''}" style="--kx:${crop.x.toFixed(3)};--kw:${crop.w.toFixed(3)};max-width:${Math.round((600 * width) / 15)}px">
+<div class="kb-v"><svg viewBox="${vb}" aria-hidden="true" focusable="false">${inner}</svg></div>${piecesHtml}
 <figcaption class="mt-1 font-ui text-sm">${caption(way.keys, esc)}${board === 'laptop' ? ' On most laptops Fn sits at the bottom left, next to Ctrl.' : ''}</figcaption>
 </figure>`);
     },
   };
+}
+
+// A phone zoom wider than this many keys is too small to read, so it is split up.
+const SPLIT_OVER = 9;
+// The most one piece spans before the next key starts a piece of its own.
+const PIECE_SPAN = 6.5;
+const PIECE_MIN = 5.5;
+
+interface Piece {
+  idx: number[];
+  x0: number;
+  x1: number;
+  vb: string;
+  where: string;
+}
+
+/**
+ * Groups the marked keys into close-ups for a phone, each a few keys wide and a few
+ * rows tall, in the order they are pressed, with a word on where on the board each
+ * sits ("Bottom left"). `keys` are the marked keys in the order of their first step.
+ */
+export function pieces(keys: Key[], board: Key[], width: number, topRow: number): Piece[] {
+  const byX = keys.map((k, i) => ({ k, i })).sort((a, b) => a.k.x - b.k.x);
+  const groups: { k: Key; i: number }[][] = [];
+  for (const m of byX) {
+    const g = groups[groups.length - 1];
+    // Measured from left edges, so the long Space bar joins the keys next to it.
+    if (g?.[0] && m.k.x - g[0].k.x <= PIECE_SPAN - 1) g.push(m);
+    else groups.push([m]);
+  }
+  return groups
+    .map((g) => {
+      const ks = g.map((m) => m.k);
+      let x0 = Math.min(...ks.map((k) => k.x)) - 1;
+      // Space only needs its start to be seen, so a wide key never stretches the piece.
+      let x1 = Math.min(Math.max(...ks.map((k) => k.x + k.w)) + 1, x0 + PIECE_SPAN + 2);
+      if (x1 - x0 < PIECE_MIN) {
+        const grow = (PIECE_MIN - (x1 - x0)) / 2;
+        x0 -= grow;
+        x1 += grow;
+      }
+      if (x0 < 0) [x0, x1] = [0, x1 - x0];
+      if (x1 > width) [x0, x1] = [Math.max(0, x0 - (x1 - width)), width];
+      // One row of context above and below, so a key is seen among its neighbours,
+      // snapped to whole keys of the board so none is cut through the middle.
+      const top = Math.min(...ks.map((k) => k.y));
+      const bottom = Math.max(...ks.map((k) => k.y + k.h));
+      const near = board.filter((k) => k.y >= topRow && k.x + k.w > x0 && k.x < x1);
+      const y0 = Math.min(top, ...near.filter((k) => k.y + k.h > top - 0.9).map((k) => k.y));
+      const y1 = Math.max(bottom, ...near.filter((k) => k.y < bottom + 0.9).map((k) => k.y + k.h));
+      const cx = (Math.min(...ks.map((k) => k.x)) + Math.max(...ks.map((k) => k.x + k.w))) / 2;
+      // Only say top or bottom for the outer rows, where it is plainly true; a key in
+      // the letter rows is just left, right or middle.
+      const height = Math.max(...board.map((k) => k.y + k.h));
+      const down = ks.every((k) => k.y < topRow + 1) ? 'Top' : ks.every((k) => k.y >= height - 1) ? 'Bottom' : '';
+      const across = cx < width * 0.3 ? 'left' : cx > width * 0.7 ? 'right' : 'middle';
+      const where = down ? `${down} ${across} of the keyboard` : across === 'middle' ? 'Middle of the keyboard' : `${across === 'left' ? 'Left' : 'Right'} side of the keyboard`;
+      // Room above for the step number only when a marked key is in the top row,
+      // otherwise the row above would peek in.
+      const head = top === y0 ? 18 : 4;
+      const vb = `${r1(x0 * P - 4)} ${r1(y0 * P - head)} ${r1((x1 - x0) * P - G + 14)} ${r1((y1 - y0) * P - G + head + 4)}`;
+      return { idx: g.map((m) => m.i).sort((a, b) => a - b), x0, x1, vb, where };
+    })
+    .sort((a, b) => (a.idx[0] ?? 0) - (b.idx[0] ?? 0));
 }
 
 /** A dashed route from key to key, bowed upwards a little like the trail on the home page map. Mirrored in kbScript. */
@@ -376,7 +454,8 @@ function apply(m){var rev={};m.forEach(function(v,k){if(v&&v.length===1&&!(v in 
 document.querySelectorAll('symbol text[data-c]').forEach(function(t){var v=m.get(t.getAttribute('data-c'));if(v&&v.length===1)t.textContent=v.toUpperCase()});
 document.querySelectorAll('.kbpic svg').forEach(function(s){var sym=document.querySelector(s.querySelector('use').getAttribute('href'));var pts=[];
 s.querySelectorAll('[data-hl]').forEach(function(g){var c=rev[g.getAttribute('data-ch')],k=c&&sym.querySelector('[data-k="'+c+'"]');if(k)g.setAttribute('transform','translate('+k.getAttribute('data-p')+')')});
-var tr=s.querySelector('[data-trail]');if(!tr)return;var hs=s.querySelectorAll('[data-hl]'),seq=JSON.parse(tr.getAttribute('data-seq')),d='';
+var hs=s.querySelectorAll('[data-hl]'),pi=s.getAttribute('data-i');if(pi){var v=s.getAttribute('viewBox').split(' ').map(Number);pi.split(',').forEach(function(j){var g=hs[j];if(!g.hasAttribute('data-ch'))return;var t=g.getAttribute('transform').match(/[-\\d.]+/g),l=+t[0],r=l+2*g.getAttribute('data-cx'),u=+t[1]-18,b=+t[1]+2*g.getAttribute('data-cy')+4;if(l<v[0]+4)v[0]=l-30;if(r>v[0]+v[2]-4)v[0]=r-v[2]+30;if(u<v[1]){v[3]+=v[1]-u;v[1]=u}if(b>v[1]+v[3])v[3]=b-v[1]});s.setAttribute('viewBox',v.join(' '))}
+var tr=s.querySelector('[data-trail]');if(!tr)return;var seq=JSON.parse(tr.getAttribute('data-seq')),d='';
 seq.forEach(function(i){var g=hs[i],p=g.getAttribute('transform').match(/[-\\d.]+/g);pts.push([+p[0]+ +g.getAttribute('data-cx'),+p[1]+ +g.getAttribute('data-cy')])});
 for(var i=1;i<pts.length;i++){var a=pts[i-1],b=pts[i];if(a[0]===b[0]&&a[1]===b[1])continue;var w=Math.min(50,Math.hypot(b[0]-a[0],b[1]-a[1])*0.3);d+=(d?'':'M'+a[0]+' '+a[1])+'C'+(a[0]+(b[0]-a[0])/3)+' '+(a[1]-w)+' '+(a[0]+(b[0]-a[0])*2/3)+' '+(b[1]-w)+' '+b[0]+' '+b[1]}
 tr.setAttribute('d',d)});

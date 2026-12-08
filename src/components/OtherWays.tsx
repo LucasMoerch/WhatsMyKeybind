@@ -36,7 +36,7 @@ export function OtherWays({ char, os, name }: { char: string; os: OS; name?: str
                   <Keys key={j} part={p} />
                 ))}
               </span>
-              {w.note && <span className="font-ui text-xs opacity-80">{w.note}</span>}
+              {w.note && <span className="font-ui text-xs text-faint">{w.note}</span>}
             </span>
           </li>
         ))}

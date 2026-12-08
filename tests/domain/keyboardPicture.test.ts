@@ -37,7 +37,8 @@ describe('keyboard picture', () => {
     const p = picturer('macos', esc);
     const html = p.figure({ keys: [['Shift', 'Cmd', '4'], ['Space']] });
     expect(html).toContain('Hold Shift and Cmd, then press 4. Let go, then press Space.');
-    expect(html.match(/class="kb-n[^"]*">(\d[\d,]*)</g)?.map((m) => m.replace(/.*>/, '').replace('<', ''))).toEqual(['1', '2', '3', '4']);
+    // Only the full drawing; the phone close-ups repeat the same numbers.
+    expect(html.split('kb-pieces')[0]?.match(/class="kb-n[^"]*">(\d[\d,]*)</g)?.map((m) => m.replace(/.*>/, '').replace('<', ''))).toEqual(['1', '2', '3', '4']);
     expect(p.defs()).toContain('id="kb-mac"');
   });
 
@@ -57,6 +58,18 @@ describe('keyboard picture', () => {
     expect(p.figure({ keys: [['Fn', 'F5']] })).toContain('next to Ctrl');
     expect(p.defs()).toContain('kb-laptop-windows');
     expect(p.defs()).not.toContain('kb-pc-windows');
+  });
+
+  // Win at the bottom left and PrtScn at the top right left the phone zoom showing
+  // nearly the whole board, too small to read at 320 px.
+  it('gives a phone one close-up per end of the board when the keys are far apart', () => {
+    const wide = picturer('windows', esc).figure({ keys: [['Win', 'PrtScn']] });
+    expect(wide).toContain('kb-split');
+    expect(wide.match(/class="kb-where">[^<]*/g)?.map((m) => m.replace(/.*>/, ''))).toEqual(['Bottom left of the keyboard', 'Top right of the keyboard']);
+    expect(wide.match(/data-i="[^"]*"/g)).toEqual(['data-i="0"', 'data-i="1"']);
+    const close = picturer('windows', esc).figure({ keys: [['Ctrl', 'C']] });
+    expect(close).not.toContain('kb-split');
+    expect(close).not.toContain('kb-pieces');
   });
 
   it('leaves a picture out rather than draw a key the board does not have', () => {

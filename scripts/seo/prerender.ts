@@ -290,7 +290,7 @@ write({
 });
 
 const header = `<thead><tr>${['', ...OS_ORDER.map((o) => OS_NAME[o])].map(th).join('')}</tr></thead>`;
-const comboCell = (r: Row, os: OS, s: SymbolPage) => cell(r[os] ? esc(comboText(r[os], s)) : '<span class="text-ink/60">not covered</span>');
+const comboCell = (r: Row, os: OS, s: SymbolPage) => cell(r[os] ? esc(comboText(r[os], s)) : '<span class="text-faint">not covered</span>');
 
 // One page per keyboard: every symbol in a table.
 for (const k of KEYBOARDS) {
@@ -329,7 +329,7 @@ const waysHtml = (char: string, os: OS) =>
   `<ol class="m-0 flex list-none flex-col gap-3 p-0">${otherWays(char, os, unicodeName(char))
     .map(
       (w, i) =>
-        `<li class="flex items-baseline gap-3"><span class="font-hand text-2xl font-bold text-mark" aria-hidden="true">${i + 1}</span><span><span class="font-fell text-xl">${esc(w.title)}</span><br /><span class="text-sm leading-7">${w.how.map(part).join('')}</span>${w.note ? `<br /><span class="text-xs opacity-80">${esc(w.note)}</span>` : ''}</span></li>`,
+        `<li class="flex items-baseline gap-3"><span class="font-hand text-2xl font-bold text-mark" aria-hidden="true">${i + 1}</span><span><span class="font-fell text-xl">${esc(w.title)}</span><br /><span class="text-sm leading-7">${w.how.map(part).join('')}</span>${w.note ? `<br /><span class="text-xs text-faint">${esc(w.note)}</span>` : ''}</span></li>`,
     )
     .join('')}</ol>`;
 

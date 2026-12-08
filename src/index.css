@@ -12,6 +12,9 @@
   --color-ink: #4a2e14;
   --color-mark: #b3261e;
   --color-link: #7a2a12;
+  /* Faded ink for hints and quiet labels. A solid colour rather than ink at 60%, which
+     only reached about 3.2:1 on the paper. This one is 5:1 on paper and 6.6:1 on the box. */
+  --color-faint: #6d5336;
   /* The key a first-visit question asks about. */
   --color-ask: #f2c9bf;
   /* The skirt of the keycap in the logo. */
@@ -43,6 +46,7 @@
   --color-ink: #efdfbf;
   --color-mark: #ff8a75;
   --color-link: #f5b48f;
+  --color-faint: #beb095;
   --color-ask: #6b2f27;
   --color-cap: #6a5238;
   --color-margin: #1d1610;
@@ -144,6 +148,41 @@ input[type='search']::-webkit-search-decoration {
   .kb-cl.kb-cr .kb-v {
     mask-image: linear-gradient(to right, transparent, #000 14%, #000 86%, transparent);
   }
+  /* Keys at both ends of the board (Win and PrtScn): one close-up per end instead. */
+  .kb-split .kb-v {
+    display: none;
+  }
+  .kb-split .kb-pieces {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+  .kb-piece.kb-cl svg {
+    mask-image: linear-gradient(to right, transparent, #000 10%);
+  }
+  .kb-piece.kb-cr svg {
+    mask-image: linear-gradient(to left, transparent, #000 10%);
+  }
+  .kb-piece.kb-cl.kb-cr svg {
+    mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent);
+  }
+}
+.kb-pieces {
+  display: none;
+}
+.kb-piece svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+/* Where on the board a close-up is, written on the map in the hand of the trail. */
+.kb-where {
+  margin: 0;
+  font-family: var(--font-hand);
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--color-faint);
 }
 
 /* Drawn from the first X to the last like a route being inked in, held a moment so

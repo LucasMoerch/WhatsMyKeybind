@@ -74,7 +74,7 @@ function ChartUnder({ width, height, small }: { width: number; height: number; s
       <rect x={-14} y={-14} width={width + 28} height={height + 28} className="fill-legend/85 stroke-ink" strokeWidth={1.5} />
       {!small &&
         Array.from({ length: 15 }, (_, i) => (
-          <text key={i} x={i * P + 17} y={-18} fontSize={11} className="fill-ink" opacity={0.6} fontFamily="Inter, system-ui, sans-serif">
+          <text key={i} x={i * P + 17} y={-18} fontSize={11} className="fill-faint" fontFamily="Inter, system-ui, sans-serif">
             {i + 1}
           </text>
         ))}
