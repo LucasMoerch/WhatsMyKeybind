@@ -40,11 +40,14 @@ export function whereIs(code: string, keys: readonly DiagramKey[]): string {
   return `${name}, ${spot}`;
 }
 
+/** US keycaps print plain "Alt" on both sides, but only the right one types these. */
+export const modName = (code: string, label: string) => (code === 'AltRight' && label === 'Alt' ? 'Right Alt' : label);
+
 function strokeSteps(s: KeyStroke, keys: readonly DiagramKey[]): Step[] {
   const out: Step[] = s.modifiers.map((m) =>
     m.role === 'capsLock'
       ? { code: m.code, verb: 'Turn on', label: 'Caps Lock', hint: whereIs(m.code, keys) }
-      : { code: m.code, verb: 'Hold', label: m.label, hint: whereIs(m.code, keys) },
+      : { code: m.code, verb: 'Hold', label: modName(m.code, m.label), hint: whereIs(m.code, keys) },
   );
   const label = s.code === 'Space' ? 'the space bar' : s.keyLabel.length === 1 ? s.keyLabel.toUpperCase() : s.keyLabel;
   out.push({ code: s.code, verb: 'Press', label, hint: whereIs(s.code, keys) });

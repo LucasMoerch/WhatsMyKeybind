@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { inferLayoutId, inferOs, learnLayout, shapeFromCode, type LearnResult, type TypedKey } from '../domain/inference';
-import { COMPUTER, plainName, sameOn } from '../domain/plain';
+import { COMPUTER, plainName, sameOn, shapeOf } from '../domain/plain';
 import { resolve } from '../domain/resolver';
 import { mapKeys, stepsFor } from '../domain/steps';
 import { searchSymbols } from '../domain/symbols';
@@ -115,7 +115,10 @@ export function App({ page }: { page?: PageSeed } = {}) {
   // No keyboard to detect: a phone, or a tablet or landscape phone wider than one.
   const handheld = useMedia(TOUCH) || phone;
 
-  const [detected, setDetectedState] = useState<Detected | null>(recall);
+  const [stored, setDetectedState] = useState<Detected | null>(recall);
+  // A layout kept from earlier in the visit may be gone after a deploy (renamed or
+  // dropped). Without this the map would say "Unrolling the map" for ever.
+  const detected = stored && index && !index.some((l) => l.id === stored.layoutId) ? null : stored;
   const [recheck, setRecheck] = useState(false);
   const [choosing, setChoosing] = useState(false);
   // A symbol page with no keyboard of its own still finds out the visitor's.
@@ -136,12 +139,12 @@ export function App({ page }: { page?: PageSeed } = {}) {
   const current: Detected | null = useMemo(() => {
     const pageLayout = pageOs && page?.ids[pageOs];
     if (onPage && pageOs && pageLayout && index) {
-      return { os: pageOs, layoutId: pageLayout, shape: index.find((l) => l.id === pageLayout)?.defaultShape ?? 'iso', how: 'language', shapeAssumed: true };
+      return { os: pageOs, layoutId: pageLayout, shape: shapeOf(index, pageLayout), how: 'language', shapeAssumed: true };
     }
     if (detected) return detected;
     if (!handheld || !index) return null;
     const layoutId = inferLayoutId('windows', languages, index);
-    return { os: 'windows', layoutId, shape: index.find((l) => l.id === layoutId)?.defaultShape ?? 'iso', how: 'language', shapeAssumed: true };
+    return { os: 'windows', layoutId, shape: shapeOf(index, layoutId), how: 'language', shapeAssumed: true };
   }, [detected, handheld, index, languages, onPage, page, pageOs]);
 
   const profile = useMemo(() => (current ? asProfile(current) : null), [current]);
@@ -151,6 +154,9 @@ export function App({ page }: { page?: PageSeed } = {}) {
   const [notice, setNotice] = useState<Notice | null>(null);
   const [learned, setLearned] = useState<LearnResult | null>(null);
   const landmarksRef = useRef<{ os: OS; lm: Landmarks } | null>(null);
+  // Offline or a missing file: checking what is typed is a nice extra, so after one
+  // failure it is not tried again this visit, rather than on every key press.
+  const landmarksFailed = useRef(false);
   const typed = useRef<TypedKey[]>([]);
   const nameOf = useCallback((id: string) => (index ? plainName(id, index) : id), [index]);
 
@@ -183,13 +189,15 @@ export function App({ page }: { page?: PageSeed } = {}) {
       };
       const os = next.os;
       if (landmarksRef.current?.os === os) evaluate(landmarksRef.current.lm);
-      else
+      else if (!landmarksFailed.current)
         void loadLandmarks(os)
           .then((lm) => {
             landmarksRef.current = { os, lm };
             evaluate(lm);
           })
-          .catch(() => undefined);
+          .catch(() => {
+            landmarksFailed.current = true;
+          });
     },
     [detected, index, onPage, choosing, recheck, languages, nameOf, setDetected],
   );
@@ -212,7 +220,8 @@ export function App({ page }: { page?: PageSeed } = {}) {
     focusTry.current = false;
     tryRef.current.focus({ preventScroll: true });
     // The answer is in the legend, which may be scrolled away on a small screen.
-    legendRef.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+    const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    legendRef.current?.scrollIntoView?.({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' });
   });
   const tried = symbol && tryText.c === symbol.c ? tryText.text : '';
   const found = !!symbol && tried.includes(symbol.c);
@@ -234,7 +243,10 @@ export function App({ page }: { page?: PageSeed } = {}) {
     setOnPage(false);
     // An Undo left over from an automatic switch would undo this choice instead.
     setNotice(null);
-    setDetected({ ...d, how: 'you', shapeAssumed: false });
+    // Picking a language says nothing about ISO or ANSI, so unless a key press showed
+    // the shape it follows the layout, and a later ISO key press can still correct it.
+    const assumed = d.shapeAssumed !== false;
+    setDetected({ ...d, shape: assumed && index ? shapeOf(index, d.layoutId) : d.shape, how: 'you', shapeAssumed: assumed });
     setLearned(null);
     typed.current = [];
   };
@@ -347,7 +359,7 @@ export function App({ page }: { page?: PageSeed } = {}) {
       {!phone && (
         <p className={`${INTER} m-0 border-t border-dashed border-ink pt-3.5 text-sm`}>
           <span data-testid="keyboard-name">{where}</span>{' '}
-          <button type="button" className="text-link underline hover:text-mark" onClick={() => setChoosing(true)}>
+          <button type="button" className="-my-3 inline-block min-h-11 px-1 text-link underline hover:text-mark" onClick={() => setChoosing(true)}>
             Wrong map?
           </button>
         </p>
@@ -435,7 +447,7 @@ export function App({ page }: { page?: PageSeed } = {}) {
         <>
           <div className={`flex gap-8 ${side ? 'items-center' : 'flex-col'}`}>
           {legend}
-          <div className={side ? 'min-w-0 flex-1' : 'w-full min-w-0'}>
+          <div className={`${side ? 'min-w-0 flex-1' : 'w-full min-w-0'} ${phone ? 'flex flex-col gap-1' : ''}`}>
             <TreasureMap
               keys={keys}
               os={current.os}
@@ -448,12 +460,13 @@ export function App({ page }: { page?: PageSeed } = {}) {
               chart
               label={mapAlt}
             />
+            {/* Right under the map, so it reads as being about the map. */}
+            {phone && (
+              <button type="button" className={`${INTER} min-h-11 self-center px-3 text-sm text-link underline`} onClick={() => setChoosing(true)}>
+                Wrong map?
+              </button>
+            )}
           </div>
-          {phone && (
-            <button type="button" className={`${INTER} self-center text-sm text-link underline`} onClick={() => setChoosing(true)}>
-              Wrong map?
-            </button>
-          )}
         </div>
         {layout.status === 'ready' && <SymbolShelf layout={layout.data} symbols={symbolsIndex.data} current={symbol?.c} onPick={pickSymbol} />}
         </>

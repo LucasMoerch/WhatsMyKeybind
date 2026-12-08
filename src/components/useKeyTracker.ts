@@ -24,7 +24,6 @@ function snapshot(e: KeyboardEvent): KeySnapshot {
  */
 export function useKeyTracker(onKey?: (k: KeySnapshot) => void) {
   const [pressed, setPressed] = useState<string[]>([]);
-  const [last, setLast] = useState<KeySnapshot | null>(null);
   const cb = useRef(onKey);
   // Layout effects, not plain ones. A plain effect runs a moment after the page is
   // drawn, so a key pressed right after the keyboard was detected still reached the
@@ -36,10 +35,9 @@ export function useKeyTracker(onKey?: (k: KeySnapshot) => void) {
   useLayoutEffect(() => {
     const down = (e: KeyboardEvent) => {
       if (!e.code) return;
-      const snap = snapshot(e);
-      setLast(snap);
+      // Returning the same array for a held key lets React skip the re-render on auto-repeat.
       setPressed((cur) => (cur.includes(e.code) ? cur : [...cur, e.code]));
-      if (!e.repeat) cb.current?.(snap);
+      if (!e.repeat) cb.current?.(snapshot(e));
     };
     const up = (e: KeyboardEvent) => {
       // macOS never sends keyup for keys released while Command is held.
@@ -57,5 +55,5 @@ export function useKeyTracker(onKey?: (k: KeySnapshot) => void) {
     };
   }, []);
 
-  return { pressed, last };
+  return { pressed };
 }

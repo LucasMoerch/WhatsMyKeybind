@@ -22,9 +22,15 @@ export function inferLayoutId(os: OS, languages: readonly string[], index: Layou
 
   for (const tag of languages) {
     const [lang = '', region = ''] = tag.toLowerCase().split('-');
+    // Linux layouts are named by country, so en-CA would give linux-ca (French) and
+    // en-IN linux-in (Devanagari). For English the country's layout only counts when it
+    // is an English one too, like linux-gb. Other languages keep the country first, so
+    // fr-BE still gets the Belgian layout rather than the French one.
+    const regional = ofOs.find((l) => l.id === `linux-${region}`);
+    const regionFits = !!regional && (lang !== 'en' || regional.locale === 'en');
     const candidates =
       os === 'linux'
-        ? [`linux-${region}`, `linux-${LINUX_BY_LANG[lang] ?? lang}`]
+        ? [...(regionFits ? [`linux-${region}`] : []), `linux-${LINUX_BY_LANG[lang] ?? lang}`]
         : [`${os}-${lang}-${region}`, `${os}-${lang}`];
     // "en" alone should not become linux-en-whatever: only exact ids count.
     const found = candidates.find((id) => id !== `${os}-` && has(id));

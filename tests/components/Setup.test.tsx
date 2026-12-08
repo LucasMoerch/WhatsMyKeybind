@@ -207,6 +207,30 @@ describe('detecting the keyboard', () => {
     await waitFor(() => expect(document.querySelector('[data-code="IntlBackslash"]')).not.toBeNull());
   });
 
+  it('a shape seen from a key press stays when another map is picked', async () => {
+    const user = userEvent.setup();
+    withLayoutMap('windows-en');
+    render(<App />);
+    await keyboardName();
+    fireEvent.keyDown(window, { code: 'IntlBackslash', key: '\\' });
+    await waitFor(() => expect(document.querySelector('[data-code="IntlBackslash"]')).not.toBeNull());
+    await user.click(screen.getByRole('button', { name: 'Wrong map?' }));
+    const chooser = await screen.findByRole('region', { name: 'Which map is yours?' });
+    await user.click(within(within(chooser).getByRole('group', { name: 'Your computer' })).getByRole('button', { name: 'Mac' }));
+    await user.click(within(chooser).getByRole('button', { name: 'Use this map' }));
+    expect(await keyboardName()).toHaveTextContent('English (US) keyboard on Mac.');
+    // English (US) is usually ANSI, but this keyboard showed its ISO key.
+    expect(document.querySelector('[data-code="IntlBackslash"]')).not.toBeNull();
+  });
+
+  it('a kept keyboard the site no longer has is dropped instead of loading for ever', async () => {
+    sessionStorage.setItem('wmk.keyboard.v1', JSON.stringify({ os: 'windows', layoutId: 'windows-gone', shape: 'iso', how: 'you' }));
+    withLayoutMap('windows-da');
+    render(<App />);
+    await answerEnter();
+    expect(await keyboardName()).toHaveTextContent('Danish keyboard on Windows.');
+  });
+
   it('cleans up what the old profile-based versions saved', async () => {
     localStorage.setItem('wmk.profiles.v1', '{"version":1}');
     localStorage.setItem('wmk.keyboard.v1', '{}');

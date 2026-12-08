@@ -27,6 +27,21 @@ describe('inference', () => {
     expect(inferLayoutId('windows', [], index)).toBe('windows-en');
   });
 
+  it('does not give English speakers in Canada or India a French or Devanagari layout', () => {
+    const linux: LayoutsIndex = [
+      { id: 'linux-us', os: 'linux', name: 'English (US)', locale: 'en', region: 'US', defaultShape: 'ansi' },
+      { id: 'linux-gb', os: 'linux', name: 'English (UK)', locale: 'en', region: 'GB', defaultShape: 'iso' },
+      { id: 'linux-ca', os: 'linux', name: 'French (Canada)', locale: 'fr', region: 'CA', defaultShape: 'iso' },
+      { id: 'linux-in', os: 'linux', name: 'Indian', locale: 'in', region: 'IN', defaultShape: 'ansi' },
+      { id: 'linux-be', os: 'linux', name: 'Belgian', locale: 'be', region: 'BE', defaultShape: 'iso' },
+    ];
+    expect(inferLayoutId('linux', ['en-CA'], linux)).toBe('linux-us');
+    expect(inferLayoutId('linux', ['en-IN'], linux)).toBe('linux-us');
+    expect(inferLayoutId('linux', ['en-GB'], linux)).toBe('linux-gb');
+    expect(inferLayoutId('linux', ['fr-CA'], linux)).toBe('linux-ca');
+    expect(inferLayoutId('linux', ['fr-BE'], linux)).toBe('linux-be');
+  });
+
   it('learns the physical shape from keys only some shapes have', () => {
     expect(shapeFromCode('IntlBackslash', 'ansi', 'ansi')).toBe('iso');
     expect(shapeFromCode('IntlRo', 'jis', 'jis')).toBe('jis');

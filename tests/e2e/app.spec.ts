@@ -56,7 +56,7 @@ test.describe('on Linux', () => {
     // Picked from the buttons, the way someone who can't type @ would.
     const shelf = page.getByRole('region', { name: 'Pick a symbol' });
     await expect(shelf.getByRole('button').first()).toHaveText('æ');
-    await shelf.getByRole('button', { name: '@', exact: true }).click();
+    await shelf.getByRole('button', { name: /^@( |$)/ }).click();
     await expect(page.getByRole('textbox', { name: 'Try it here:' })).toBeFocused();
     await expect(steps(page)).toHaveText([/^1Hold AltGrBottom row, just right of the space bar/, /^2Press 2Top row, third from the left/]);
     await expect(key(page, 'AltRight')).toHaveAttribute('data-state', 'mark');

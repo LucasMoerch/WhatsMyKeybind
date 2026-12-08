@@ -33,19 +33,24 @@ export function SymbolShelf({ layout, symbols, current, onPick }: Props) {
   const [open, setOpen] = useState(false);
   const own = useMemo(() => ownLetters(layout), [layout]);
   const popular = [...own, ...POPULAR.filter((c) => !own.includes(c))];
+  // The glyph alone reads as nothing for ` or ´ on a screen reader, so the name goes with it.
+  const label = (c: string) => {
+    const n = symbols?.find((s) => s.c === c)?.n;
+    return n ? `${c} ${n.toLowerCase()}` : undefined;
+  };
   const count = useMemo(() => grouped(typeable(layout), symbols ?? []).reduce((n, g) => n + g.chars.length, 0), [layout, symbols]);
   return (
     <section aria-label="Pick a symbol" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <span className="mr-1 text-[15px] tracking-[0.18em] uppercase">Popular</span>
         {popular.map((c) => (
-          <SymbolButton key={c} c={c} on={c === current} onPick={onPick} />
+          <SymbolButton key={c} c={c} on={c === current} onPick={onPick} label={label(c)} />
         ))}
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <span className="mr-1 text-[15px] tracking-[0.18em] uppercase">Math</span>
         {MATH.map((c) => (
-          <SymbolButton key={c} c={c} on={c === current} onPick={onPick} />
+          <SymbolButton key={c} c={c} on={c === current} onPick={onPick} label={label(c)} />
         ))}
       </div>
     {/* Most people never scroll past a row of buttons, so the way into the rest gets
@@ -56,10 +61,15 @@ export function SymbolShelf({ layout, symbols, current, onPick }: Props) {
         onClick={() => setOpen(!open)}
         className="flex min-h-14 items-center gap-2.5 self-start py-1 text-left text-[22px] sm:text-[26px] underline decoration-dashed decoration-2 underline-offset-[6px] hover:text-mark"
       >
-        All {count} symbols this keyboard can type
-        <svg viewBox="0 0 16 16" aria-hidden="true" className={`h-6 w-6 shrink-0 transition-transform duration-300 motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}>
-          <path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        <span>
+          All {count} symbols this keyboard can{' '}
+          <span className="whitespace-nowrap">
+            type
+            <svg viewBox="0 0 16 16" aria-hidden="true" className={`ml-2 inline-block h-6 w-6 align-middle transition-transform duration-300 motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}>
+              <path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </span>
+        </span>
       </button>
 {open && (
         <FullList layout={layout} symbols={symbols ?? []} first={own} current={current} onPick={onPick} />

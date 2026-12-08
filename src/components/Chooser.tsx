@@ -3,7 +3,7 @@
 // ones the detection failed, and a long dropdown of layout names lost them before.
 import { useState } from 'react';
 import type { DiagramKey } from '../domain/geometry';
-import { COMPUTER, PLAIN, sameOn } from '../domain/plain';
+import { COMPUTER, PLAIN, sameOn, shapeOf } from '../domain/plain';
 import type { LayoutsIndex, OS } from '../domain/types';
 import type { Detected } from '../lib/remember';
 import { LanguageSelect } from './LanguageSelect';
@@ -52,12 +52,14 @@ export default function Chooser({ index, value, keys, onUse, onKeys, onClose }: 
     setLayoutId(sameOn(o, layoutId, index));
   };
 
-  const shapeFor = () => os === value.os && layoutId === value.layoutId ? value.shape : (index.find((l) => l.id === layoutId)?.defaultShape ?? value.shape);
-  const shape = shapeFor();
+  // A shape seen from a key press belongs to the keyboard, not the language, so it
+  // stays when another language is picked. Only an assumed one follows the layout.
+  const keep = (os === value.os && layoutId === value.layoutId) || value.shapeAssumed === false;
+  const shape = keep ? value.shape : shapeOf(index, layoutId);
   // Only when the question is on screen; otherwise the digits mean nothing here.
   useOneOrTwo((wide) => shape === 'iso' && setWideEnter(wide));
   const use = () => {
-    onUse({ os, layoutId, shape, how: 'you', ...(shape === 'iso' ? { wideEnter } : {}) });
+    onUse({ os, layoutId, shape, how: 'you', shapeAssumed: keep ? value.shapeAssumed : true, ...(shape === 'iso' ? { wideEnter } : {}) });
   };
 
   const heading = useFocusOnMount<HTMLHeadingElement>();
@@ -73,7 +75,7 @@ export default function Chooser({ index, value, keys, onUse, onKeys, onClose }: 
           <h2 id="choose-heading" ref={heading} tabIndex={-1} className="m-0 text-4xl font-normal outline-none">
             Which map is yours?
           </h2>
-          <button type="button" onClick={onClose} className="font-ui text-sm text-link underline hover:text-mark">
+          <button type="button" onClick={onClose} className="-my-2 min-h-11 px-1 font-ui text-sm text-link underline hover:text-mark">
             Back
           </button>
         </div>
@@ -129,7 +131,7 @@ export default function Chooser({ index, value, keys, onUse, onKeys, onClose }: 
         )}
 
         <div className="flex flex-wrap items-center justify-between gap-4 border-t border-dashed border-ink pt-5">
-          <button type="button" onClick={onKeys} className="font-ui text-sm text-link underline hover:text-mark">
+          <button type="button" onClick={onKeys} className="min-h-11 text-left font-ui text-sm text-link underline hover:text-mark">
             Not sure? Find it with a few key presses
           </button>
           <button type="button" onClick={use} className="rounded-lg bg-ink px-6 py-3 text-xl text-legend hover:bg-mark">

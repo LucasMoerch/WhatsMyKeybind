@@ -1,6 +1,6 @@
 // Turns "I want to type X" into ranked physical key presses for one profile.
 // Pure and synchronous: callers load the layouts first. See SPEC.md 4.1.
-import { unicodeFallback } from './fallback';
+import { hexCodepoint } from './fallback';
 import { fnHintFor, physicalCodes, type BoardConfig } from './geometry';
 import { physicalModifiers } from './modifiers';
 import type { KeyCode, KeyOutput, KeyStroke, KeyboardProfile, Layer, Layout, OsModifierRole, Resolution, ResolveResult } from './types';
@@ -111,8 +111,8 @@ export function resolve(char: string, ctx: ResolveContext): ResolveResult {
   }
 
   if (!options.length) {
-    const fb = unicodeFallback(char, profile.os, profile.formFactor, ctx.name);
-    options.push({ kind: 'unicode', cost: FALLBACK_COST, os: profile.os, ...fb });
+    // No key types it. What to do instead (symbol panel, Compose, codes) is otherWays.ts.
+    options.push({ kind: 'unicode', cost: FALLBACK_COST, os: profile.os, codepoint: hexCodepoint(char) });
   }
 
   const firstCode = (r: Resolution) => (r.kind === 'direct' ? r.stroke.code : r.kind === 'deadKey' ? r.steps[0].code : '');

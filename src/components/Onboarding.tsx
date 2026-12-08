@@ -9,6 +9,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { prefilterByLayoutMap } from '../domain/calibration';
 import { inferLayoutId, inferOs } from '../domain/inference';
 import { narrow, progress, type KeyAnswer } from '../domain/onboarding';
+import { shapeOf } from '../domain/plain';
 import type { Landmarks, LayoutsIndex, OS } from '../domain/types';
 import { loadLandmarks } from '../lib/data';
 import { chromiumLayoutMap } from '../lib/layoutMap';
@@ -65,7 +66,7 @@ export default function Onboarding({ index, languages, recheck = false, onDone }
     const r = result;
     if (!r || finished.current) return;
     finished.current = true;
-    onDone({ os, layoutId: r.id, shape: index.find((l) => l.id === r.id)?.defaultShape ?? 'ansi', how: r.how, shapeAssumed: true });
+    onDone({ os, layoutId: r.id, shape: shapeOf(index, r.id), how: r.how, shapeAssumed: true });
   });
 
   // What the last key press did, so a press never goes by without an answer on screen.
@@ -157,10 +158,10 @@ export default function Onboarding({ index, languages, recheck = false, onDone }
 
   const skipToList = () => {
     finished.current = true;
-    onDone({ os, layoutId: guess, shape: index.find((l) => l.id === guess)?.defaultShape ?? 'ansi', how: 'language', shapeAssumed: true }, true);
+    onDone({ os, layoutId: guess, shape: shapeOf(index, guess), how: 'language', shapeAssumed: true }, true);
   };
 
-  const shape = index.find((l) => l.id === guess)?.defaultShape ?? 'ansi';
+  const shape = shapeOf(index, guess);
   const keys = useMemo(() => mapKeys({ os, shape }), [os, shape]);
 
   // Usually over in a blink, so nothing more than a line: a card would only flash.
@@ -221,11 +222,11 @@ export default function Onboarding({ index, languages, recheck = false, onDone }
           <span aria-hidden="true" className="listening h-3 w-3 rounded-full bg-mark" />
           {heard ? `Heard ${heard}. Listening for your key press` : 'Listening for your key press'}
         </span>
-        <span className="flex flex-wrap gap-5">
-          <button type="button" className="text-link underline hover:text-mark" onClick={() => setSkipped((s) => [...s, question.code])}>
+        <span className="flex flex-wrap gap-x-5">
+          <button type="button" className="min-h-11 text-link underline hover:text-mark" onClick={() => setSkipped((s) => [...s, question.code])}>
             I can't find that key
           </button>
-          <button type="button" className="text-link underline hover:text-mark" onClick={skipToList}>
+          <button type="button" className="min-h-11 text-link underline hover:text-mark" onClick={skipToList}>
             Skip, I'll pick from a list
           </button>
         </span>

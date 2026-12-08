@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { resolve } from '../../src/domain/resolver';
 import { LayoutSchema, LayoutsIndexSchema } from '../../src/domain/schemas';
-import { mapKeys, stepsFor, type Step } from '../../src/domain/steps';
+import { mapKeys, modName, stepsFor, type Step } from '../../src/domain/steps';
 import type { KeyStroke, KeyboardProfile, Layout, LayoutsIndex, OS, PhysicalShape } from '../../src/domain/types';
 
 export interface Answer {
@@ -16,10 +16,8 @@ export interface Answer {
   combo: string;
   steps: Step[];
   /** For kind "code": the fallback instructions. */
-  fallback: string[];
   deadKey: boolean;
   /** No modifier, a single press: the key has the symbol printed on it. */
-  trivial: boolean;
 }
 
 export class Data {
@@ -46,8 +44,6 @@ export class Data {
   }
 }
 
-// US keycaps print plain "Alt" on both sides, but only the right one types these.
-const modName = (code: string, label: string) => (code === 'AltRight' && label === 'Alt' ? 'Right Alt' : label);
 
 function comboOf(s: KeyStroke): string {
   const key = s.code === 'Space' ? 'Space' : s.keyLabel.length === 1 ? s.keyLabel.toUpperCase() : s.keyLabel;
@@ -72,14 +68,13 @@ export function answer(data: Data, layoutId: string, os: OS, char: string, name?
   // Same caveat the app gives: on ISO boards this key has two common homes.
   const steps = (stepsFor(best, keys) ?? []).map((s) => ({
     ...s,
-    label: modName(s.code, s.label),
     hint: shape === 'iso' && s.code === 'Backslash' ? `${s.hint}. On some keyboards it sits between Backspace and Enter instead` : s.hint,
   }));
   if (!best || best.kind === 'unicode') {
-    return { os, char, kind: 'code', combo: '', steps: [], fallback: best?.kind === 'unicode' ? best.steps : [], deadKey: false, trivial: false };
+    return { os, char, kind: 'code', combo: '', steps: [], deadKey: false };
   }
   if (best.kind === 'direct') {
-    return { os, char, kind: 'key', combo: comboOf(best.stroke), steps, fallback: [], deadKey: false, trivial: best.stroke.modifiers.length === 0 };
+    return { os, char, kind: 'key', combo: comboOf(best.stroke), steps, deadKey: false };
   }
-  return { os, char, kind: 'key', combo: `${comboOf(best.steps[0])}, then ${comboOf(best.steps[1])}`, steps, fallback: [], deadKey: true, trivial: false };
+  return { os, char, kind: 'key', combo: `${comboOf(best.steps[0])}, then ${comboOf(best.steps[1])}`, steps, deadKey: true };
 }

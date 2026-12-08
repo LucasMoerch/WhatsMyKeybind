@@ -220,10 +220,24 @@ export function TreasureMap({ keys, os, shape, layout, marks = [], symbol, press
             const k = at(fog.ask);
             if (!k) return null;
             const c = centre(k);
+            // Near the right edge the words would run off the map, so they go on the left.
+            const flip = c.x > width - 150;
             return (
               <g fill="none" className="stroke-mark">
                 <circle cx={c.x} cy={c.y} r={34} strokeWidth={2.5} strokeDasharray="5 6" />
-                <text x={c.x + 40} y={c.y - 30} className="fill-mark" stroke="none" fontSize={30} fontFamily="Caveat, cursive" fontWeight={700}>
+                {/* A ring of paper round the letters keeps the faint keys from running through them. */}
+                <text
+                  x={flip ? c.x - 40 : c.x + 40}
+                  y={c.y - 30}
+                  textAnchor={flip ? 'end' : 'start'}
+                  className="fill-mark stroke-paper"
+                  strokeWidth={6}
+                  strokeLinejoin="round"
+                  paintOrder="stroke"
+                  fontSize={30}
+                  fontFamily="Caveat, cursive"
+                  fontWeight={700}
+                >
                   this one?
                 </text>
               </g>

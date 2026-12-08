@@ -5,23 +5,25 @@ on:
     branches: [main]
   pull_request:
 
+# Actions are pinned to the commit behind their v4 tag, so a moved tag can't change
+# what runs with the deploy secrets. The comment after each says which tag it was.
 jobs:
   ci:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: 22
+          node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
       # The CLDR checkout and the xkeyboard-config tarball are pinned in the sync script,
       # so they are cached on its hash instead of downloaded on every run.
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: .cache
           key: layout-sources-${{ hashFiles('scripts/sync-layouts.ts') }}
@@ -32,15 +34,20 @@ jobs:
       - run: pnpm build:app
       - run: pnpm check:budget
       # Hand the exact build that was tested to the deploy job, so it never rebuilds.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         with:
           name: site
           path: dist
           retention-days: 3
+      # The browsers are a few hundred MB; only the system packages are installed fresh.
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ hashFiles('pnpm-lock.yaml') }}
       - run: pnpm exec playwright install --with-deps chromium webkit firefox
       - run: pnpm test:e2e
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: failure()
         with:
           name: playwright-report
@@ -59,14 +66,14 @@ jobs:
       cancel-in-progress: false
     steps:
       # Only for wrangler.jsonc, the build itself comes from the artifact.
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: site
           path: dist
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: 22
+          node-version-file: .node-version
       - name: Deploy to Cloudflare
         run: npx --yes wrangler@4 deploy
         env:

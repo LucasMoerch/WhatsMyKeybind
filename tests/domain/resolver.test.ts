@@ -141,48 +141,22 @@ describe('modifier swaps', () => {
   });
 });
 
+// What the page suggests instead is tested in otherWays.test.ts.
 describe('unicode fallback', () => {
-  it('D-FB-1 unmapped symbol on macOS uses Unicode Hex Input', () => {
+  it('D-FB-1 a symbol no key types comes back as unicode with its code point', () => {
     const r = resolve('→', { profile: profile(), osLayout: macDa, keycapLayout: macUs });
     expect(r.options).toHaveLength(1);
     expect(r.options[0]).toMatchObject({ kind: 'unicode', os: 'macos', codepoint: '2192' });
-    if (r.options[0]?.kind === 'unicode') {
-      expect(r.options[0].steps.join(' ')).toMatch(/Unicode Hex Input/);
-      expect(r.options[0].steps.join(' ')).toMatch(/2192/);
-      expect(r.options[0].steps.join(' ')).toMatch(/Ctrl \+ Cmd \+ Space/);
-    }
   });
 
-  it('D-FB-2 Windows Alt code for CP-1252 chars, flagged on boards without a numpad', () => {
-    const p = profile({ os: 'windows', keycapLayoutId: 'windows-en', osLayoutId: 'windows-en' });
-    const r = resolve('€', { profile: p, osLayout: winUs, keycapLayout: winUs });
-    const fb = r.options[0];
-    if (fb?.kind !== 'unicode') throw new Error('expected fallback');
-    expect(fb.steps.join(' ')).toMatch(/Win \+ \./);
-    expect(fb.steps.join(' ')).toMatch(/Alt \+ 0128/);
-    expect(fb.notes.join(' ')).toMatch(/numpad/i);
-    const noAlt = resolve('→', { profile: p, osLayout: winUs, keycapLayout: winUs }).options[0];
-    if (noAlt?.kind !== 'unicode') throw new Error('expected fallback');
-    expect(noAlt.steps.join(' ')).not.toMatch(/Alt \+ 0/);
-  });
-
-  it('D-FB-3 Linux uses Ctrl + Shift + U', () => {
+  it('D-FB-3 Linux Danish types → directly, so only ✓ falls back', () => {
     const p = profile({ os: 'linux', keycapLayoutId: 'linux-dk', osLayoutId: 'linux-dk' });
-    // → is not a good probe here: latin(type2) puts it on AltGr + I
+    // latin(type2) puts → on AltGr + I
     expect(resolve('→', { profile: p, osLayout: linuxDk, keycapLayout: linuxDk }).options[0]?.kind).toBe('direct');
-    const r = resolve('✓', { profile: p, osLayout: linuxDk, keycapLayout: linuxDk });
-    const fb = r.options[0];
-    if (fb?.kind !== 'unicode') throw new Error('expected fallback');
-    expect(fb.steps.join(' ')).toMatch(/Ctrl \+ Shift \+ U/);
-    expect(fb.steps.join(' ')).toMatch(/2713/);
-    expect(fb.steps.join(' ')).toMatch(/Enter/);
+    expect(resolve('✓', { profile: p, osLayout: linuxDk, keycapLayout: linuxDk }).options[0]).toMatchObject({ kind: 'unicode', codepoint: '2713' });
   });
 
-  it('D-FB-4 supplementary characters use a surrogate pair on macOS', () => {
-    const r = resolve('😀', { profile: profile(), osLayout: macDa, keycapLayout: macUs });
-    const fb = r.options[0];
-    if (fb?.kind !== 'unicode') throw new Error('expected fallback');
-    expect(fb.codepoint).toBe('1F600');
-    expect(fb.steps.join(' ')).toMatch(/D83D.*DE00/);
+  it('D-FB-4 characters outside the basic plane keep their full code point', () => {
+    expect(resolve('😀', { profile: profile(), osLayout: macDa, keycapLayout: macUs }).options[0]).toMatchObject({ kind: 'unicode', codepoint: '1F600' });
   });
 });

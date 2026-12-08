@@ -91,13 +91,13 @@ describe('App', () => {
     const shelf = await screen.findByRole('region', { name: 'Pick a symbol' });
     const buttons = within(shelf).getAllByRole('button').map((b) => b.textContent);
     expect(buttons.slice(0, 4)).toEqual(['æ', 'ø', 'å', '@']);
-    await user.click(within(shelf).getByRole('button', { name: '{' }));
+    await user.click(within(shelf).getByRole('button', { name: /^\{( |$)/ }));
     expect(await screen.findByRole('list', { name: 'How to type {' })).toBeVisible();
-    expect(within(shelf).getByRole('button', { name: '{' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(shelf).getByRole('button', { name: /^\{( |$)/ })).toHaveAttribute('aria-pressed', 'true');
 
     await user.click(within(shelf).getByRole('button', { name: /^All \d+ symbols this keyboard can type$/ }));
     const money = await within(shelf).findByRole('group', { name: 'Money' });
-    await user.click(within(money).getByRole('button', { name: '€' }));
+    await user.click(within(money).getByRole('button', { name: /^€( |$)/ }));
     expect(await screen.findByRole('list', { name: 'How to type €' })).toBeVisible();
     // Letters only this keyboard has lead their group too
     const marked = within(shelf).getByRole('group', { name: 'Letters with marks' });
@@ -110,7 +110,7 @@ describe('App', () => {
     const user = userEvent.setup();
     render(<App />);
     const shelf = await screen.findByRole('region', { name: 'Pick a symbol' });
-    await user.click(within(shelf).getByRole('button', { name: '@' }));
+    await user.click(within(shelf).getByRole('button', { name: /^@( |$)/ }));
     const tryIt = await screen.findByRole('textbox', { name: 'Try it here:' });
     await waitFor(() => expect(tryIt).toHaveFocus());
     await user.keyboard('x');
@@ -118,7 +118,7 @@ describe('App', () => {
     await user.keyboard('@');
     expect(screen.getByText('Found it!')).toBeVisible();
     // A new symbol starts over
-    await user.click(within(shelf).getByRole('button', { name: '$' }));
+    await user.click(within(shelf).getByRole('button', { name: /^\$( |$)/ }));
     expect(screen.getByRole('textbox', { name: 'Try it here:' })).toHaveValue('');
   });
 

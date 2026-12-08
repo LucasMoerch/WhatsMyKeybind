@@ -134,7 +134,7 @@ export interface KeyStroke {
 export type Resolution =
   | { kind: 'direct'; cost: number; stroke: KeyStroke }
   | { kind: 'deadKey'; cost: number; dead: string; steps: [KeyStroke, KeyStroke] }
-  | { kind: 'unicode'; cost: number; os: OS; codepoint: string; steps: string[]; notes: string[] };
+  | { kind: 'unicode'; cost: number; os: OS; codepoint: string };
 
 export interface ResolveResult {
   char: string;

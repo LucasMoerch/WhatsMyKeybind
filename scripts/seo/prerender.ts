@@ -156,8 +156,8 @@ const section = (inner: string) =>
 
 const h2 = (t: string) => `<h2 class="m-0 mb-3 font-fell text-2xl font-normal min-[760px]:text-[28px]">${t}</h2>`;
 const linkList = (links: [string, string][]) =>
-  `<ul class="m-0 grid list-none grid-cols-2 gap-x-6 gap-y-1.5 p-0 text-sm min-[760px]:grid-cols-4">${links
-    .map(([t, href]) => `<li><a class="text-link underline hover:text-mark" href="${href}">${t}</a></li>`)
+  `<ul class="m-0 grid list-none grid-cols-2 gap-x-6 gap-y-1 p-0 text-sm min-[760px]:grid-cols-4">${links
+    .map(([t, href]) => `<li><a class="inline-flex min-h-8 items-center text-link underline hover:text-mark" href="${href}">${t}</a></li>`)
     .join('')}</ul>`;
 const cell = (t: string) => `<td class="border-t border-ink/30 py-1.5 pr-4 align-top">${t}</td>`;
 const th = (t: string) => `<th scope="col" class="py-1.5 pr-4 text-left font-semibold">${t}</th>`;
@@ -167,13 +167,13 @@ function render(p: Page): string {
   const head = [
     // The heading font is needed for the first paint, and the browser only finds it after the CSS.
     ...headingFonts.map((f) => `<link rel="preload" href="/assets/${f}" as="font" type="font/woff2" crossorigin />`),
-    `<link rel="canonical" href="${url}" />`,
-    p.noindex ? '<meta name="robots" content="noindex" />' : '',
+    // A noindex page (the 404) has no address of its own to point search engines at.
+    p.noindex ? '<meta name="robots" content="noindex" />' : `<link rel="canonical" href="${url}" />`,
     `<meta property="og:type" content="website" />`,
     `<meta property="og:site_name" content="${esc(SITE_NAME)}" />`,
     `<meta property="og:title" content="${esc(p.title)}" />`,
     `<meta property="og:description" content="${esc(p.description)}" />`,
-    `<meta property="og:url" content="${url}" />`,
+    p.noindex ? '' : `<meta property="og:url" content="${url}" />`,
     `<meta property="og:image" content="${absolute('/og.png')}" />`,
     `<meta property="og:image:width" content="1200" />`,
     `<meta property="og:image:height" content="630" />`,
@@ -185,21 +185,23 @@ function render(p: Page): string {
     .filter(Boolean)
     .join('\n    ');
 
+  // Replacer functions, not strings: in a replacement string "$&" or "$1" would be
+  // expanded, and page text is free to contain a dollar sign.
   let html = template
-    .replace(/<title>[\s\S]*?<\/title>/, `<title>${esc(p.title)}</title>`)
-    .replace(/<meta name="description" content="[^"]*" \/>/, `<meta name="description" content="${esc(p.description)}" />`)
-    .replace('<!--seo:head-->', head);
-  if (p.top) html = html.replace(/<!--seo:top-->[\s\S]*?<!--\/seo:top-->/, p.top);
+    .replace(/<title>[\s\S]*?<\/title>/, () => `<title>${esc(p.title)}</title>`)
+    .replace(/<meta name="description" content="[^"]*" \/>/, () => `<meta name="description" content="${esc(p.description)}" />`)
+    .replace('<!--seo:head-->', () => head);
+  if (p.top) html = html.replace(/<!--seo:top-->[\s\S]*?<!--\/seo:top-->/, () => p.top ?? '');
   if (p.app === false) {
     // No map here, so the list goes on the chart itself. Below it, the full-height
     // chart would leave the first screen empty and the list out of sight.
     html = html
       .replace(/\s*<script type="module"[^>]*><\/script>/g, '')
       .replace(/\s*<link rel="modulepreload"[^>]*>/g, '')
-      .replace(/<div id="root"[^>]*><\/div>/, `<main class="flex flex-col gap-8 font-ui">${p.bottom}</main>`)
+      .replace(/<div id="root"[^>]*><\/div>/, () => `<main class="flex flex-col gap-8 font-ui">${p.bottom}</main>`)
       .replace('<!--seo:bottom-->', '');
   } else {
-    html = html.replace('<!--seo:bottom-->', section(p.bottom));
+    html = html.replace('<!--seo:bottom-->', () => section(p.bottom));
   }
   // Markers are for this script only.
   return html.replace(/\s*<!--\/?seo:[a-z]+-->/g, '');
@@ -213,7 +215,12 @@ function write(p: Page) {
   written.push(p);
 }
 
-const clip = (s: string, n = 158) => (s.length <= n ? s : `${s.slice(0, s.lastIndexOf(' ', n - 1))}…`);
+// Cut at the last space before n; a text with no space at all is cut at n itself.
+const clip = (s: string, n = 158) => {
+  if (s.length <= n) return s;
+  const space = s.lastIndexOf(' ', n - 1);
+  return `${s.slice(0, space > 0 ? space : n - 1)}…`;
+};
 
 // ---------------------------------------------------------------------------
 // Pages

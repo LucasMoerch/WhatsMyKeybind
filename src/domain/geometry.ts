@@ -180,14 +180,6 @@ export function buildKeyboard(cfg: BoardConfig): DiagramKey[] {
   return keys;
 }
 
-export function boardWidth(cfg: BoardConfig): number {
-  return cfg.formFactor === 'tkl' ? 18.25 : 15;
-}
-
-export function boardHeight(cfg: BoardConfig): number {
-  return cfg.formFactor === 'tkl' ? 6.25 : 5;
-}
-
 const codeCache = new Map<string, Set<KeyCode>>();
 
 /** Codes the board can produce without an Fn layer. */

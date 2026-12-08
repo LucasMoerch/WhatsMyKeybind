@@ -1,7 +1,7 @@
 // Keyboard names in plain words. The layout data names the same keyboard three
 // ways ("US", "U.S.", "English (US)"), which means nothing to most people, so the
 // common ones get one name each across every computer.
-import type { LayoutsIndex, OS } from './types';
+import type { LayoutsIndex, OS, PhysicalShape } from './types';
 
 export interface PlainLayout {
   name: string;
@@ -34,3 +34,6 @@ export function sameOn(os: OS, id: string, index: LayoutsIndex): string {
   const match = index.find((l) => l.os === os && l.locale === from?.locale && l.region === from.region) ?? index.find((l) => l.os === os && l.locale === from?.locale);
   return match?.id ?? US[os];
 }
+
+/** The usual physical shape for a layout. Unknown ids get ANSI, the plainest board, everywhere in the app. */
+export const shapeOf = (index: LayoutsIndex, id: string): PhysicalShape => index.find((l) => l.id === id)?.defaultShape ?? 'ansi';

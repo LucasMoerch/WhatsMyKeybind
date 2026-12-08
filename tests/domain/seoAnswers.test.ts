@@ -31,9 +31,10 @@ describe.skipIf(!hasData)('landing page answers', () => {
     expect(a.combo).toMatch(/, then E$/);
   });
 
-  it('no key on US Windows for € falls back to the symbol panel', () => {
+  // The page then shows the other ways (symbol panel, Alt code), see otherWays.test.ts.
+  it('no key on US Windows for € is a code answer with no key steps', () => {
     const a = answer(data, 'windows-en', 'windows', '€', 'EURO SIGN');
     expect(a.kind).toBe('code');
-    expect(a.fallback[0]).toMatch(/Win \+ \./);
+    expect(a.steps).toEqual([]);
   });
 });
