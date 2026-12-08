@@ -81,3 +81,31 @@ test.describe('shortcut pages', () => {
     await expect(page.getByRole('link', { name: /How to take a screenshot on/ })).toHaveCount(0);
   });
 });
+
+test.describe('key not working pages', () => {
+  test.use({ userAgent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36' });
+
+  test('home links to the hub, and the hub marks the visitor computer', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('link', { name: 'All keyboard fixes for Windows, Mac and Linux' }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Key not working?');
+    const linux = page.locator('#at-sign-and-quote-swapped').getByRole('link', { name: 'Fix it on Linux' });
+    await expect(linux).toHaveClass(/bg-hi/);
+    await expect(page.locator('#at-sign-and-quote-swapped').getByRole('link', { name: 'Fix it on Windows' })).not.toHaveClass(/bg-hi/);
+  });
+
+  test('a fix for another computer points to the visitor one', async ({ page }) => {
+    await page.goto('/fix/windows/wrong-characters/');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Keyboard typing the wrong letters or symbols on Windows');
+    await page.getByRole('link', { name: 'Keyboard typing the wrong letters or symbols on Linux' }).click();
+    await expect(page.getByRole('heading', { name: 'KDE Plasma' })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Keyboard typing the wrong letters or symbols on/ })).toHaveCount(0);
+  });
+
+  // Vite preview answers every path with the app, so the sitemap is the check here.
+  test('a problem a computer does not have gets no page there', async ({ request }) => {
+    const sitemap = await (await request.get('/sitemap.xml')).text();
+    expect(sitemap).toContain('/fix/mac/fn-lock/</loc>');
+    expect(sitemap).not.toContain('/fix/mac/typing-replaces-text/');
+  });
+});

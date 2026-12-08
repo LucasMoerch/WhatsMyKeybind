@@ -8,6 +8,8 @@ import { otherWays, type Part } from '../../src/domain/otherWays';
 import type { OS, SymbolsIndex } from '../../src/domain/types';
 import { answer, Data, type Answer } from './answers';
 import { KEYBOARDS, OS_NAME, OS_ORDER, SYMBOLS, type Keyboard, type SymbolPage } from './catalog';
+import { buildFixPages, fixesPath } from './fixPages';
+import { FIXES } from './fixes';
 import { buildShortcutPages, shortcutOsPath, shortcutsPath } from './shortcutPages';
 import { absolute, SITE_NAME } from './site';
 
@@ -221,6 +223,8 @@ const keyboardLinks = KEYBOARDS.map((k): [string, string] => [esc(k.name), kbPat
 const symbolText = (s: SymbolPage) =>
   s.name.startsWith(s.short) ? esc(s.name) : `<span class="font-fell text-lg">${esc(s.short)}</span> ${esc(s.name.replace(/^(the|a|an) /, ''))}`;
 const shortcutLinks = OS_ORDER.map((os): [string, string] => [`${OS_NAME[os]} shortcuts`, shortcutOsPath(os)]);
+// Each problem links to its entry on /fix/, where the visitor picks their computer.
+const fixLinks = FIXES.map((f): [string, string] => [esc(f.name), `${fixesPath}#${f.slug}`]);
 const symbolLinks = SYMBOLS.map((s): [string, string] => [symbolText(s), symPath(s)]);
 
 // Home
@@ -239,7 +243,8 @@ write({
     </section>
     <section>${h2('Symbols on common keyboards')}${linkList(keyboardLinks)}<p class="mt-3 mb-0 text-sm"><a class="text-link underline hover:text-mark" href="/keyboards/">All keyboards</a></p></section>
     <section>${h2('Symbols people look for')}${linkList(symbolLinks)}<p class="mt-3 mb-0 text-sm"><a class="text-link underline hover:text-mark" href="/symbols/">All symbols</a></p></section>
-    <section>${h2('Computer shortcuts')}${linkList(shortcutLinks)}<p class="mt-3 mb-0 text-sm"><a class="text-link underline hover:text-mark" href="${shortcutsPath}">All shortcuts for Windows, Mac and Linux</a></p></section>`),
+    <section>${h2('Computer shortcuts')}${linkList(shortcutLinks)}<p class="mt-3 mb-0 text-sm"><a class="text-link underline hover:text-mark" href="${shortcutsPath}">All shortcuts for Windows, Mac and Linux</a></p></section>
+    <section>${h2('Key not working?')}${linkList(fixLinks)}<p class="mt-3 mb-0 text-sm"><a class="text-link underline hover:text-mark" href="${fixesPath}">All keyboard fixes for Windows, Mac and Linux</a></p></section>`),
   jsonLd: [
     { '@context': 'https://schema.org', '@type': 'WebSite', name: SITE_NAME, url: absolute('/') },
     {
@@ -419,6 +424,9 @@ for (const { k, s } of pairs) {
 
 // Everyday shortcuts: screenshot, copy and paste and so on.
 for (const p of buildShortcutPages({ esc, top, h2, linkList, crumbsLd, clip, siteName: SITE_NAME })) write(p);
+
+// Key not working? Layout switched by accident, Fn Lock, Num Lock and so on.
+for (const p of buildFixPages({ esc, top, h2, linkList, crumbsLd, clip, siteName: SITE_NAME })) write(p);
 
 // 404: served by Cloudflare for any missing path.
 write({
