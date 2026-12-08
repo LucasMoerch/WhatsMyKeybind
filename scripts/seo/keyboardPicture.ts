@@ -241,6 +241,7 @@ export const kbNote = (p: Picturer): string =>
  */
 export function picturer(os: OS, esc: (s: string) => string): Picturer {
   const used = new Set<Board>();
+  let drawn = 0;
   return {
     used: () => used.size > 0,
     defs: () =>
@@ -324,10 +325,17 @@ export function picturer(os: OS, esc: (s: string) => string): Picturer {
         })
         .join('');
 
-      return `<figure class="kbpic${cutL ? ' kb-cl' : ''}${cutR ? ' kb-cr' : ''}" style="--kx:${crop.x.toFixed(3)};--kw:${crop.w.toFixed(3)};max-width:${Math.round((600 * width) / 15)}px">
+      // Only the first keyboard on a page is open. Six in a row made the page twice
+      // as long, and once someone has seen one they know what the rest look like.
+      // <details> opens without any script.
+      const fold = (html: string) =>
+        drawn++ === 0
+          ? html
+          : `<details class="group"><summary class="w-fit cursor-pointer list-none font-ui text-sm text-link underline hover:text-mark [&::-webkit-details-marker]:hidden"><span class="group-open:hidden">Show on the keyboard</span><span class="hidden group-open:inline">Hide the keyboard</span></summary><div class="mt-2">${html}</div></details>`;
+      return fold(`<figure class="kbpic${cutL ? ' kb-cl' : ''}${cutR ? ' kb-cr' : ''}" style="--kx:${crop.x.toFixed(3)};--kw:${crop.w.toFixed(3)};max-width:${Math.round((600 * width) / 15)}px">
 <div class="kb-v"><svg viewBox="${vb}" aria-hidden="true" focusable="false"><use href="#${symbolId(board, os)}"/>${trail ? `<path data-trail data-seq="${JSON.stringify(seq)}" d="${trail}" fill="none" class="stroke-mark" stroke-width="3" stroke-dasharray="9 7" stroke-linecap="round"/>` : ''}${keysSvg}</svg></div>
 <figcaption class="mt-1 font-ui text-sm">${caption(way.keys, esc)}${board === 'laptop' ? ' On most laptops Fn sits at the bottom left, next to Ctrl.' : ''}</figcaption>
-</figure>`;
+</figure>`);
     },
   };
 }
