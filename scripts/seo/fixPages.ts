@@ -5,6 +5,7 @@
 import type { OS } from '../../src/domain/types';
 import { OS_NAME, OS_ORDER } from './catalog';
 import { FIXES, type Fix } from './fixes';
+import { kbNote, kbScript, picturer } from './keyboardPicture';
 import type { Helpers, PageOut } from './shortcutPages';
 import type { Way } from './shortcuts';
 
@@ -87,13 +88,14 @@ export function buildFixPages(h: Helpers): PageOut[] {
       const entry = f.os[os];
       if (!entry) continue;
       const trailF: [string, string][] = [...trail, [f.name, pagePath(os, f)]];
+      const pic = picturer(os, esc);
       const groups = entry.groups
         .map(
           (g) =>
-            `<section>${g.title ? h.h2(esc(g.title)) : ''}<ul class="m-0 flex list-none flex-col gap-4 p-0">${g.ways
+            `<section>${g.title ? h.h2(esc(g.title)) : ''}<ul class="m-0 flex list-none flex-col p-0">${g.ways
               .map(
                 (w) =>
-                  `<li class="flex flex-col gap-1.5"><span class="text-base${w.keys.length ? '' : ' font-semibold'}">${esc(w.what)}</span>${w.keys.length ? `<span class="flex flex-wrap items-center gap-1">${keysHtml(w)}</span>` : ''}${w.note ? `<span class="max-w-[70ch] text-sm">${esc(w.note)}</span>` : ''}</li>`,
+                  `<li class="grid gap-x-10 gap-y-3 border-t border-ink/25 py-5 first:border-t-0 first:pt-0 min-[900px]:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] min-[900px]:items-center"><div class="flex flex-col gap-1.5"><span class="text-base${w.keys.length ? '' : ' font-semibold'}">${esc(w.what)}</span>${w.keys.length ? `<span class="flex flex-wrap items-center gap-1">${keysHtml(w)}</span>` : ''}${w.note ? `<span class="max-w-[70ch] text-sm">${esc(w.note)}</span>` : ''}</div>${pic.figure(w)}</li>`,
               )
               .join('')}</ul></section>`,
         )
@@ -112,11 +114,11 @@ export function buildFixPages(h: Helpers): PageOut[] {
         title: `${f.problem} on ${onOs(os)}: how to fix it | ${h.siteName}`,
         description: h.clip(`${f.cause} ${q}`),
         top: h.top(`${esc(f.problem)} on ${esc(onOs(os))}`, esc(f.cause), trailF),
-        bottom: `${elsewhere}${groups}${notes}
+        bottom: `${elsewhere}${pic.defs()}${kbNote(pic)}${groups}${notes}
           ${f.symbols ? `<section>${h.h2('Still the wrong symbol?')}<p class="m-0 max-w-[70ch] text-sm">${link('/', 'Type the symbol you want on the home page')} and the map shows which keys make it on your keyboard, whatever layout it is set to.</p></section>` : ''}
           ${others.length ? `<section>${h.h2('On other computers')}${h.linkList(others.map((o): [string, string] => [`${esc(f.name)} on ${OS_NAME[o]}`, pagePath(o, f)]))}</section>` : ''}
           <section>${h.h2(`More ${OS_NAME[os]} fixes`)}${h.linkList(fixesFor(os).filter((o) => o !== f).map((o): [string, string] => [esc(o.name), pagePath(os, o)]))}</section>
-          <script>${detect}var e=document.querySelector('[data-visitor="'+os+'"]');if(e)e.hidden=false</script>`,
+          <script>${detect}var e=document.querySelector('[data-visitor="'+os+'"]');if(e)e.hidden=false</script>${pic.used() ? kbScript : ''}`,
         jsonLd: [h.crumbsLd(trailF)],
         app: false,
       });

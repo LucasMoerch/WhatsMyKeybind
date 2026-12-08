@@ -82,6 +82,41 @@ test.describe('shortcut pages', () => {
   });
 });
 
+test.describe('keyboard pictures', () => {
+  test('are in the page itself, so they show without any script', async ({ browser }) => {
+    const ctx = await browser.newContext({ javaScriptEnabled: false });
+    const page = await ctx.newPage();
+    await page.goto('/shortcuts/windows/copy-paste/');
+    const first = page.locator('.kbpic').first();
+    await expect(first).toBeVisible();
+    await expect(first.getByText('Hold Ctrl, then press C.')).toBeVisible();
+    await expect(page.getByText('The keyboards are drawn with US keys.', { exact: false })).toBeVisible();
+    await ctx.close();
+  });
+
+  test('fit a 320 px phone without scrolling sideways', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    for (const path of ['/shortcuts/mac/screenshot/', '/fix/windows/number-pad/']) {
+      await page.goto(path);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    }
+  });
+
+  test('move the letters to where the visitor layout has them', async ({ page }) => {
+    // A French AZERTY layout as Chromium reports it: A and Q, Z and W swapped.
+    await page.addInitScript(() => {
+      const map = new Map([['KeyQ', 'a'], ['KeyA', 'q'], ['KeyW', 'z'], ['KeyZ', 'w'], ['KeyC', 'c']]);
+      Object.defineProperty(navigator, 'keyboard', { value: { getLayoutMap: () => Promise.resolve(map) }, configurable: true });
+    });
+    await page.goto('/shortcuts/windows/undo-redo/');
+    await expect(page.getByText('The letters are drawn where your keyboard has them.')).toBeVisible();
+    // Ctrl + Z is now drawn on the key where KeyW sits, second in the top letter row.
+    const z = page.locator('[data-ch="z"]').first();
+    const w = await page.locator('#kb-pc-windows [data-k="KeyW"]').getAttribute('data-p');
+    await expect(z).toHaveAttribute('transform', `translate(${w})`);
+  });
+});
+
 test.describe('key not working pages', () => {
   test.use({ userAgent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36' });
 

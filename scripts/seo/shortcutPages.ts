@@ -3,6 +3,7 @@
 // with no app; a few lines of inline script point out the visitor's own computer.
 import type { OS } from '../../src/domain/types';
 import { OS_NAME, OS_ORDER } from './catalog';
+import { kbNote, kbScript, picturer } from './keyboardPicture';
 import { SHORTCUTS, type Shortcut, type Way } from './shortcuts';
 
 export interface PageOut {
@@ -120,13 +121,14 @@ export function buildShortcutPages(h: Helpers): PageOut[] {
     for (const s of SHORTCUTS) {
       const entry = s.os[os];
       const trailS: [string, string][] = [...trail, [s.name, pagePath(os, s)]];
+      const pic = picturer(os, esc);
       const groups = entry.groups
         .map(
           (g) =>
-            `<section>${g.title ? h.h2(esc(g.title)) : ''}<ul class="m-0 flex list-none flex-col gap-4 p-0">${g.ways
+            `<section>${g.title ? h.h2(esc(g.title)) : ''}<ul class="m-0 flex list-none flex-col p-0">${g.ways
               .map(
                 (w) =>
-                  `<li class="flex flex-col gap-1.5"><span class="text-base">${esc(w.what)}</span><span class="flex flex-wrap items-center gap-1">${keysHtml(w)}</span>${w.note ? `<span class="text-sm">${esc(w.note)}</span>` : ''}</li>`,
+                  `<li class="grid gap-x-10 gap-y-3 border-t border-ink/25 py-5 first:border-t-0 first:pt-0 min-[900px]:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] min-[900px]:items-center"><div class="flex flex-col gap-1.5"><span class="text-base">${esc(w.what)}</span><span class="flex flex-wrap items-center gap-1">${keysHtml(w)}</span>${w.note ? `<span class="text-sm">${esc(w.note)}</span>` : ''}</div>${pic.figure(w)}</li>`,
               )
               .join('')}</ul></section>`,
         )
@@ -142,10 +144,10 @@ export function buildShortcutPages(h: Helpers): PageOut[] {
         title: `How to ${s.task} on ${onOs(os)} | ${h.siteName}`,
         description: h.clip(`${q} The keyboard shortcuts built into ${OS_NAME[os]}, with the keys drawn out.`),
         top: h.top(`How to ${esc(s.task)} on ${esc(onOs(os))}`, esc(q), trailS),
-        bottom: `${elsewhere}${groups}${notes}
+        bottom: `${elsewhere}${pic.defs()}${kbNote(pic)}${groups}${notes}
           <section>${h.h2(`On other computers`)}${h.linkList(OS_ORDER.filter((o) => o !== os).map((o): [string, string] => [`${esc(s.name)} on ${OS_NAME[o]}`, pagePath(o, s)]))}</section>
           <section>${h.h2(`More ${OS_NAME[os]} shortcuts`)}${h.linkList(SHORTCUTS.filter((o) => o !== s).map((o): [string, string] => [esc(o.name), pagePath(os, o)]))}</section>
-          <script>${detect}var e=document.querySelector('[data-visitor="'+os+'"]');if(e)e.hidden=false</script>`,
+          <script>${detect}var e=document.querySelector('[data-visitor="'+os+'"]');if(e)e.hidden=false</script>${pic.used() ? kbScript : ''}`,
         jsonLd: [h.crumbsLd(trailS)],
         app: false,
       });

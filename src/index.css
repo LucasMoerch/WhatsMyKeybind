@@ -108,6 +108,44 @@ input[type='search']::-webkit-search-decoration {
   line-height: 1.3;
 }
 
+/* The keyboard under each shortcut (scripts/seo/keyboardPicture.ts). A phone can't
+   show a whole keyboard at a readable size, so there it zooms in on the part around
+   the marked keys, using the crop the build worked out (--kx, --kw), and fades the
+   cut edges so it reads as part of a bigger board. */
+.kbpic {
+  margin: 0;
+}
+.kb-v {
+  overflow: hidden;
+}
+.kb-v svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+/* The step numbers get a ring of paper so the trail and key edges don't run through them. */
+.kb-n {
+  paint-order: stroke;
+  stroke-width: 6px;
+  stroke-linejoin: round;
+}
+@media (max-width: 559px) {
+  .kb-v svg {
+    width: calc(100% / var(--kw));
+    max-width: none;
+    margin-left: calc(-100% * var(--kx) / var(--kw));
+  }
+  .kb-cl .kb-v {
+    mask-image: linear-gradient(to right, transparent, #000 14%);
+  }
+  .kb-cr .kb-v {
+    mask-image: linear-gradient(to left, transparent, #000 14%);
+  }
+  .kb-cl.kb-cr .kb-v {
+    mask-image: linear-gradient(to right, transparent, #000 14%, #000 86%, transparent);
+  }
+}
+
 /* Drawn from the first X to the last like a route being inked in, held a moment so
    it can be read, then faded and drawn again. Slow, so it guides the eye without nagging. */
 .trail-draw {
