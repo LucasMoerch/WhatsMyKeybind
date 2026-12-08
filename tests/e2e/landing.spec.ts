@@ -109,3 +109,24 @@ test.describe('key not working pages', () => {
     expect(sitemap).not.toContain('/fix/mac/typing-replaces-text/');
   });
 });
+
+test.describe('dark mode', () => {
+  // Even when the computer itself is set to dark, the paper map comes first.
+  test.use({ colorScheme: 'dark' });
+
+  test('is off until picked, then stays on across pages', async ({ page }) => {
+    await page.goto('/shortcuts/');
+    const html = page.locator('html');
+    await expect(html).toHaveAttribute('data-theme', 'light');
+    const toggle = page.getByRole('button', { name: 'Dark mode' });
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await toggle.click();
+    await expect(html).toHaveAttribute('data-theme', 'dark');
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+
+    await page.goto('/fix/');
+    await expect(html).toHaveAttribute('data-theme', 'dark');
+    await page.getByRole('button', { name: 'Dark mode' }).click();
+    await expect(html).toHaveAttribute('data-theme', 'light');
+  });
+});
