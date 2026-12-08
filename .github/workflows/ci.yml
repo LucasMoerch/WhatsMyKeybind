@@ -31,6 +31,13 @@ jobs:
       - run: pnpm test
       - run: pnpm build:app
       - run: pnpm check:budget
+      # Hand the exact build that was tested to the deploy job, so it never rebuilds.
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          name: site
+          path: dist
+          retention-days: 3
       - run: pnpm exec playwright install --with-deps chromium webkit firefox
       - run: pnpm test:e2e
       - uses: actions/upload-artifact@v4
@@ -39,3 +46,29 @@ jobs:
           name: playwright-report
           path: playwright-report
           retention-days: 7
+
+  # Only runs when every check above passed, and only for pushes to main.
+  deploy:
+    needs: ci
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Two quick pushes queue up instead of racing, so the newest one always lands last.
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      # Only for wrangler.jsonc, the build itself comes from the artifact.
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: site
+          path: dist
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Deploy to Cloudflare
+        run: npx --yes wrangler@4 deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
