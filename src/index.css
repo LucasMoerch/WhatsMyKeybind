@@ -51,6 +51,12 @@
   --shadow: rgb(0 0 0 / 0.45);
 }
 
+/* The corner button shows only the map it switches to. */
+:root[data-theme='dark'] .to-night,
+:root:not([data-theme='dark']) .to-day {
+  display: none;
+}
+
 body {
   margin: 0;
   background: var(--color-margin);

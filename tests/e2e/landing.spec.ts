@@ -118,15 +118,15 @@ test.describe('dark mode', () => {
     await page.goto('/shortcuts/');
     const html = page.locator('html');
     await expect(html).toHaveAttribute('data-theme', 'light');
-    const toggle = page.getByRole('button', { name: 'Dark mode' });
-    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
-    await toggle.click();
+    // The button names the map it switches to, so the words change with it.
+    await page.getByRole('button', { name: 'Night map' }).click();
     await expect(html).toHaveAttribute('data-theme', 'dark');
-    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('button', { name: 'Night map' })).toHaveCount(0);
 
     await page.goto('/fix/');
     await expect(html).toHaveAttribute('data-theme', 'dark');
-    await page.getByRole('button', { name: 'Dark mode' }).click();
+    await page.getByRole('button', { name: 'Day map' }).click();
     await expect(html).toHaveAttribute('data-theme', 'light');
+    await expect(page.getByRole('button', { name: 'Night map' })).toBeVisible();
   });
 });
