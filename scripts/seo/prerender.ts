@@ -4,7 +4,7 @@
 // `vite build` and writes straight into dist/.
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { otherWays, type Part } from '../../src/domain/otherWays';
+import { noKeyLine, otherWays, type Part } from '../../src/domain/otherWays';
 import type { OS, SymbolsIndex } from '../../src/domain/types';
 import { answer, Data, type Answer } from './answers';
 import { KEYBOARDS, OS_NAME, OS_ORDER, SYMBOLS, type Keyboard, type SymbolPage } from './catalog';
@@ -55,7 +55,9 @@ const obvious = (a: Answer) => a.kind === 'key' && !a.deadKey && /^(Shift \+ )?[
 /** Only pages that answer something a person would search for get built. */
 function worthAPage(k: Keyboard, s: SymbolPage): boolean {
   const as = all(row(k, s));
-  return as.some((a) => a.kind === 'key') && !as.every(obvious);
+  // A symbol printed on its own key needs no page, unless that key is the one left of
+  // Z: then people on boards without it (long left Shift) are the ones searching.
+  return as.some((a) => a.kind === 'key') && !as.every((a) => obvious(a) && !a.noIsoKey);
 }
 
 const pairs = KEYBOARDS.flatMap((k) => SYMBOLS.filter((s) => worthAPage(k, s)).map((s) => ({ k, s })));
@@ -374,15 +376,26 @@ for (const s of SYMBOLS) {
 }
 
 // The answer pages.
-const stepList = (a: Answer) =>
-  a.kind === 'key'
-    ? `<ol class="m-0 flex list-none flex-col gap-2 p-0">${a.steps
-        .map(
-          (st, i) =>
-            `<li class="flex items-baseline gap-3"><span class="font-hand text-2xl font-bold text-mark" aria-hidden="true">${i + 1}</span><span><span class="font-fell text-xl">${st.verb} <strong>${esc(st.label)}</strong></span><br /><span class="text-sm">${esc(st.hint)}</span></span></li>`,
-        )
-        .join('')}</ol>`
-    : `<p class="m-0 mb-3 text-sm">This keyboard has no key for ${esc(a.char)}. Other ways to get it:</p>${waysHtml(a.char, a.os)}`;
+const keySteps = (a: Answer) =>
+  `<ol class="m-0 flex list-none flex-col gap-2 p-0">${a.steps
+    .map(
+      (st, i) =>
+        `<li class="flex items-baseline gap-3"><span class="font-hand text-2xl font-bold text-mark" aria-hidden="true">${i + 1}</span><span><span class="font-fell text-xl">${st.verb} <strong>${esc(st.label)}</strong></span><br /><span class="text-sm">${esc(st.hint)}</span></span></li>`,
+    )
+    .join('')}</ol>`;
+// On a Mac the lost key is the ISO top-left one (its own top-left key takes over the
+// left-of-Z symbols), so the "between Shift and Z" wording is Windows and Linux only.
+const noKeyHtml = (a: Answer) =>
+  `<p class="m-0 mb-3 text-sm">${esc(noKeyLine(a.char, a.ansi && a.os !== 'macos', 'this keyboard'))}</p>${waysHtml(a.char, a.os)}`;
+const stepList = (a: Answer): string =>
+  (a.kind === 'key' ? keySteps(a) : noKeyHtml(a)) +
+  (a.noIsoKey
+    ? `<div class="mt-3 border-l-2 border-dashed border-ink pl-4"><p class="m-0 mb-2 font-fell text-lg">No key between left Shift and Z?</p>${
+        a.noIsoKey.kind === 'key'
+          ? `<p class="m-0 mb-2 text-sm">Keyboards with a long left Shift don't have it. Use this instead:</p>${keySteps(a.noIsoKey)}`
+          : noKeyHtml(a.noIsoKey)
+      }</div>`
+    : '');
 
 for (const { k, s } of pairs) {
   const r = row(k, s);

@@ -37,4 +37,16 @@ describe.skipIf(!hasData)('landing page answers', () => {
     expect(a.kind).toBe('code');
     expect(a.steps).toEqual([]);
   });
+
+  it('an answer on the key left of Z also says what works without that key', () => {
+    const win = answer(data, 'windows-da', 'windows', '<');
+    expect(win.steps.at(-1)?.code).toBe('IntlBackslash');
+    expect(win.noIsoKey?.kind).toBe('code');
+    expect(win.noIsoKey?.ansi).toBe(true);
+    // xkb's Danish has < on Shift + AltGr + Z as well
+    expect(answer(data, 'linux-dk', 'linux', '<').noIsoKey?.combo).toBe('Shift + Right Alt + Z');
+    // An ANSI Mac moves < > to the top-left key
+    expect(answer(data, 'macos-da', 'macos', '<').noIsoKey?.steps.at(-1)?.code).toBe('Backquote');
+    expect(answer(data, 'windows-da', 'windows', '@').noIsoKey).toBeUndefined();
+  });
 });

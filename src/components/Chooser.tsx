@@ -7,7 +7,7 @@ import { COMPUTER, PLAIN, sameOn, shapeOf } from '../domain/plain';
 import type { LayoutsIndex, OS } from '../domain/types';
 import type { Detected } from '../lib/remember';
 import { LanguageSelect } from './LanguageSelect';
-import { EnterPicture, useFocusOnMount, useOneOrTwo } from './EnterPicture';
+import { EnterPicture, ShiftPicture, useFocusOnMount, useOneOrTwo } from './EnterPicture';
 import { TreasureMap } from './TreasureMap';
 
 interface Props {
@@ -55,11 +55,20 @@ export default function Chooser({ index, value, keys, onUse, onKeys, onClose }: 
   // A shape seen from a key press belongs to the keyboard, not the language, so it
   // stays when another language is picked. Only an assumed one follows the layout.
   const keep = (os === value.os && layoutId === value.layoutId) || value.shapeAssumed === false;
-  const shape = keep ? value.shape : shapeOf(index, layoutId);
+  const usual = shapeOf(index, layoutId);
+  // Only layouts that put symbols on the key left of Z ask about it. Picked here, the
+  // answer is the person's own, so it wins over what the layout usually has.
+  const asksShift = usual === 'iso';
+  const [isoKey, setIsoKey] = useState<boolean | undefined>();
+  const guess = keep ? value.shape : usual;
+  const shape = asksShift && isoKey !== undefined ? (isoKey ? 'iso' : 'ansi') : guess;
   // Only when the question is on screen; otherwise the digits mean nothing here.
   useOneOrTwo((wide) => shape === 'iso' && setWideEnter(wide));
   const use = () => {
-    onUse({ os, layoutId, shape, how: 'you', shapeAssumed: keep ? value.shapeAssumed : true, ...(shape === 'iso' ? { wideEnter } : {}) });
+    // Only a tap on the Shift pictures counts as being told. Left alone, the shape stays
+    // a guess that can follow the next language picked.
+    const assumed = isoKey !== undefined ? false : keep ? value.shapeAssumed : true;
+    onUse({ os, layoutId, shape, how: 'you', shapeAssumed: assumed, ...(shape === 'iso' ? { wideEnter } : {}) });
   };
 
   const heading = useFocusOnMount<HTMLHeadingElement>();
@@ -111,6 +120,24 @@ export default function Chooser({ index, value, keys, onUse, onKeys, onClose }: 
           </div>
           {more && <LanguageSelect index={index} os={os} value={layoutId} onChange={setLayoutId} className="max-w-sm flex-none py-2.5 text-base" />}
         </div>
+
+        {asksShift && (
+          <div role="group" aria-labelledby="choose-shift" className="flex flex-col gap-3">
+            <span id="choose-shift" className="text-[15px] tracking-[0.18em] uppercase">
+              Left of Z
+            </span>
+            <div className="flex flex-wrap gap-3">
+              <Choice on={shape === 'iso'} onClick={() => setIsoKey(true)}>
+                <ShiftPicture iso />
+                <span className="block font-ui text-sm">A key before Z</span>
+              </Choice>
+              <Choice on={shape === 'ansi'} onClick={() => setIsoKey(false)}>
+                <ShiftPicture iso={false} />
+                <span className="block font-ui text-sm">Long Shift, then Z</span>
+              </Choice>
+            </div>
+          </div>
+        )}
 
         {shape === 'iso' && (
           <div role="group" aria-labelledby="choose-enter" className="flex flex-col gap-3">

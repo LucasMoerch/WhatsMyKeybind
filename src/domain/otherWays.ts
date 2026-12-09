@@ -8,7 +8,7 @@ import type { OS } from './types';
 export type Part = { keys: string[] } | { typed: string[] } | { text: string };
 
 export interface Way {
-  id: 'panel' | 'altcode' | 'altx' | 'viewer' | 'compose' | 'code';
+  id: 'panel' | 'altcode' | 'altx' | 'remap' | 'viewer' | 'compose' | 'code';
   title: string;
   how: Part[];
   /** When it does not work, so nobody blames themselves. */
@@ -41,20 +41,25 @@ const searchName = (char: string, name?: string) => (name && !name.startsWith('U
 export function otherWays(char: string, os: OS, name?: string): Way[] {
   const ways: Way[] = [];
   if (os === 'windows') {
-    ways.push({
-      id: 'panel',
-      title: 'From the symbol panel',
-      how: [{ keys: ['Win', '.'] }, { text: ` opens the emoji and symbol panel. Pick the Ω tab and look for ${char}.` }],
-    });
     const alt = cp1252Code(char);
-    // Below 128 the code is just the key itself, so only the high ones are worth showing.
-    if (alt !== null && alt >= 128) {
-      const digits = String(alt).padStart(4, '0');
+    // Plain ASCII like < or \ only lands here when the keyboard is missing the key it
+    // sits on (the one left of Z on ANSI boards). Alt codes below 128 are the same on
+    // every Windows language, so the short code is safe. I left the symbol panel out
+    // for these because I couldn't confirm it lists them.
+    const ascii = alt !== null && alt < 128;
+    if (!ascii)
+      ways.push({
+        id: 'panel',
+        title: 'From the symbol panel',
+        how: [{ keys: ['Win', '.'] }, { text: ` opens the emoji and symbol panel. Pick the Ω tab and look for ${char}.` }],
+      });
+    if (alt !== null) {
+      const digits = ascii ? String(alt) : String(alt).padStart(4, '0');
       ways.push({
         id: 'altcode',
         title: 'With the number pad',
         how: [{ text: 'Hold ' }, { keys: ['Alt'] }, { text: ', type ' }, { typed: [...digits] }, { text: ' on the number pad, then let go of Alt.' }],
-        note: 'The number keys above the letters do not work for this, so it needs a keyboard with a number pad.',
+        note: 'The number keys above the letters do not work for this, so it needs a keyboard with a number pad and Num Lock on.',
       });
     } else {
       // No Alt code that types the same thing on every Windows language, but Word has its own.
@@ -64,6 +69,15 @@ export function otherWays(char: string, os: OS, name?: string): Way[] {
         how: [{ text: 'Type ' }, { typed: [...hexCodepoint(char)] }, { text: ', then press ' }, { keys: ['Alt', 'X'] }, { text: '. Word turns the code into the symbol.' }],
       });
     }
+    if (ascii)
+      // Someone who needs < every day wants a key, not a code. PowerToys is Microsoft's
+      // own and its Keyboard Manager can send text from a key (learn.microsoft.com).
+      ways.push({
+        id: 'remap',
+        title: 'Give it a key of its own',
+        how: [{ text: 'Install Microsoft PowerToys, open Keyboard Manager and remap a key you never use to send the text ' }, { typed: [char] }, { text: '.' }],
+        note: 'It only works while PowerToys is running, and not on the sign-in screen.',
+      });
   } else if (os === 'macos') {
     ways.push({
       id: 'viewer',
@@ -95,4 +109,15 @@ export function wayText(w: Way): string {
     .map((p) => ('keys' in p ? p.keys.join(' + ') : 'typed' in p ? p.typed.join(' ') : p.text))
     .join('')
     .trim();
+}
+
+/**
+ * The line above the list. When the symbol does have a key, just one this board
+ * lacks, saying so stops people hunting for a key that isn't there.
+ */
+export function noKeyLine(char: string, missingIsoKey = false, board = 'your keyboard'): string {
+  const Board = board.charAt(0).toUpperCase() + board.slice(1);
+  return missingIsoKey
+    ? `${char} is on the key between left Shift and Z, and ${board} has no key there. Other ways to get it:`
+    : `${Board} has no key for ${char}. Other ways to get it:`;
 }

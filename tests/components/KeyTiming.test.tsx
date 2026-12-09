@@ -37,9 +37,10 @@ describe('a key pressed the moment something appears is not lost', () => {
     Reflect.deleteProperty(navigator, 'keyboard');
   });
 
-  it('pressing 2 as the Enter question shows up answers it', async () => {
+  it('pressing 1 as the Enter question shows up answers it', async () => {
     withLayoutMap('windows-da');
-    const stop = pressWhenShown(() => [...document.querySelectorAll('h2, h3')].some((h) => h.textContent === 'Which one looks like yours?'), { code: 'Digit2', key: '2' });
+    // 1 (tall Enter) ends setup; 2 would lead on to the question about the left end.
+    const stop = pressWhenShown(() => [...document.querySelectorAll('h2, h3')].some((h) => h.textContent === 'Which one looks like yours?'), { code: 'Digit1', key: '1' });
     render(<App />);
     expect(await screen.findByTestId('keyboard-name')).toHaveTextContent('Danish keyboard on Windows.');
     stop();

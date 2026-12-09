@@ -9,6 +9,8 @@ const remembered = () => JSON.parse(sessionStorage.getItem('wmk.keyboard.v1') ??
 const keyboardName = () => screen.findByTestId('keyboard-name');
 /** The last setup question on ISO keyboards; the tall Enter is the common one. */
 const answerEnter = async (wide = false) => fireEvent.click(await screen.findByRole('button', { name: wide ? 'Wide, one row' : 'Tall, two rows' }));
+/** Only after a wide Enter: is there a key between left Shift and Z? */
+const answerShift = async (hasKey: boolean) => fireEvent.click(await screen.findByRole('button', { name: hasKey ? 'A key before Z' : 'Long Shift, then Z' }));
 
 function withLayoutMap(id: string) {
   const map = new Map<string, string>();
@@ -40,10 +42,30 @@ describe('detecting the keyboard', () => {
     expect(screen.queryByRole('heading', { name: /^Press / })).toBeNull();
     expect(remembered()).toBeNull();
     await answerEnter(true);
+    // A wide Enter is usually an ANSI board, so the left end gets one look too.
+    await answerShift(true);
     expect(await keyboardName()).toHaveTextContent('Danish keyboard on Windows.');
     expect(document.querySelector('[data-code="Enter"]')?.getAttribute('data-state')).toBe('none');
     // The answer is kept for this visit so a reload does not ask again.
-    expect(remembered()).toMatchObject({ layoutId: 'windows-da', wideEnter: true });
+    expect(remembered()).toMatchObject({ layoutId: 'windows-da', wideEnter: true, shape: 'iso', shapeAssumed: false });
+  });
+
+  it('a tall Enter settles it, with no question about the left end', async () => {
+    withLayoutMap('windows-da');
+    render(<App />);
+    await answerEnter(false);
+    expect(await keyboardName()).toHaveTextContent('Danish keyboard on Windows.');
+    expect(remembered()).toMatchObject({ shape: 'iso', shapeAssumed: false, wideEnter: false });
+  });
+
+  it('a wide Enter and a long Shift draw the board without the key left of Z', async () => {
+    withLayoutMap('windows-da');
+    render(<App />);
+    await answerEnter(true);
+    await answerShift(false);
+    expect(await keyboardName()).toHaveTextContent('Danish keyboard on Windows.');
+    expect(document.querySelector('[data-code="IntlBackslash"]')).toBeNull();
+    expect(remembered()).toMatchObject({ shape: 'ansi', shapeAssumed: false });
   });
 
   it('U-DET-1b pressing 2 answers the Enter question, by the key and not the character', async () => {
@@ -52,8 +74,10 @@ describe('detecting the keyboard', () => {
     await screen.findByRole('heading', { name: 'Which one looks like yours?' });
     // On a French keyboard this key types é without Shift; it is still the 2 key.
     fireEvent.keyDown(window, { code: 'Digit2', key: 'é' });
+    await screen.findByRole('button', { name: 'Long Shift, then Z' });
+    fireEvent.keyDown(window, { code: 'Digit2', key: 'é' });
     expect(await keyboardName()).toHaveTextContent('Danish keyboard on Windows.');
-    expect(remembered()).toMatchObject({ wideEnter: true });
+    expect(remembered()).toMatchObject({ wideEnter: true, shape: 'ansi' });
   });
 
   it('U-DET-2 without a layout map it asks clues, one at a time, and keeps the answer for this visit', async () => {
@@ -168,6 +192,16 @@ describe('detecting the keyboard', () => {
     await user.click(screen.getByRole('button', { name: 'Use this map' }));
     expect(remembered()).toMatchObject({ layoutId: 'macos-da', wideEnter: true });
     expect(document.querySelector('[data-code="Enter"]')?.querySelector('path')?.getAttribute('d')).not.toBeNull();
+
+    // A work keyboard with a long left Shift: no key before Z, and no Enter question then.
+    await user.click(screen.getByRole('button', { name: 'Wrong map?' }));
+    const left = await screen.findByRole('group', { name: 'Left of Z' });
+    await user.click(within(left).getByRole('button', { name: /Long Shift, then Z/ }));
+    expect(screen.queryByRole('group', { name: 'Your Enter key' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Use this map' }));
+    expect(await keyboardName()).toHaveTextContent('Danish keyboard on Mac.');
+    expect(remembered()).toMatchObject({ layoutId: 'macos-da', shape: 'ansi', shapeAssumed: false });
+    expect(document.querySelector('[data-code="IntlBackslash"]')).toBeNull();
 
     await user.click(screen.getByRole('button', { name: 'Wrong map?' }));
     await user.click(await screen.findByRole('button', { name: 'English (US)' }));

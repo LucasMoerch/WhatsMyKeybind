@@ -94,6 +94,8 @@ test('E-0b with a layout map, the first visit asks nothing', async ({ page, brow
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Which one looks like yours?' })).toBeVisible();
   await page.getByRole('button', { name: 'Wide, one row' }).click();
+  // A wide Enter is common on boards with no key left of Z, so that gets one look.
+  await page.getByRole('button', { name: 'A key before Z' }).click();
   // Playwright's desktop Chrome claims to be Windows, so only the layout is checked here.
   await expect(keyboardName(page)).toContainText('Danish keyboard');
   await expect(page.getByRole('heading', { name: /^Press / })).toHaveCount(0);

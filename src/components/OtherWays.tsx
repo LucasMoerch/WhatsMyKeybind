@@ -1,6 +1,6 @@
 // The legend's answer when no key types the symbol: the tools the computer has
 // anyway. The copy button under every answer covers the rest.
-import { otherWays, type Part } from '../domain/otherWays';
+import { noKeyLine, otherWays, type Part } from '../domain/otherWays';
 import type { OS } from '../domain/types';
 
 function Keys({ part }: { part: Part }) {
@@ -18,11 +18,11 @@ function Keys({ part }: { part: Part }) {
   );
 }
 
-export function OtherWays({ char, os, name }: { char: string; os: OS; name?: string }) {
+export function OtherWays({ char, os, name, missingIsoKey }: { char: string; os: OS; name?: string; missingIsoKey?: boolean }) {
   const ways = otherWays(char, os, name);
   return (
     <div className="flex flex-col gap-4">
-      <p className="m-0 font-ui text-base">Your keyboard has no key for {char}. Other ways to get it:</p>
+      <p className="m-0 font-ui text-base">{noKeyLine(char, missingIsoKey)}</p>
       <ol aria-label={`Other ways to type ${char}`} className="m-0 flex list-none flex-col gap-4 p-0">
         {ways.map((w, i) => (
           <li key={w.id} className="flex items-start gap-3.5">

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { composeFor, otherWays, wayText as text, type Way } from '../../src/domain/otherWays';
+import { composeFor, noKeyLine, otherWays, wayText as text, type Way } from '../../src/domain/otherWays';
 
 const wayText = (w: Way | undefined) => (w ? text(w) : '');
 
@@ -21,6 +21,18 @@ describe('other ways to type a character with no key', () => {
     expect(wayText(ways[1])).toBe('Hold Alt, type 0 1 5 1 on the number pad, then let go of Alt.');
     expect(otherWays('✓', 'windows').map((w) => w.id)).toEqual(['panel', 'altx']);
     expect(wayText(otherWays('≠', 'windows')[1])).toBe('Type 2 2 6 0, then press Alt + X. Word turns the code into the symbol.');
+  });
+
+  it('Windows, plain ASCII on a missing key: the short Alt code and a key of its own, no panel', () => {
+    const ways = otherWays('<', 'windows');
+    expect(ways.map((w) => w.id)).toEqual(['altcode', 'remap']);
+    expect(wayText(ways[0])).toBe('Hold Alt, type 6 0 on the number pad, then let go of Alt.');
+    expect(wayText(otherWays('\\', 'windows')[0])).toBe('Hold Alt, type 9 2 on the number pad, then let go of Alt.');
+  });
+
+  it('says which key is missing when it is the one left of Z', () => {
+    expect(noKeyLine('<', true)).toBe('< is on the key between left Shift and Z, and your keyboard has no key there. Other ways to get it:');
+    expect(noKeyLine('€', false, 'this keyboard')).toBe('This keyboard has no key for €. Other ways to get it:');
   });
 
   it('Mac: the Character Viewer, searched by a readable name', () => {

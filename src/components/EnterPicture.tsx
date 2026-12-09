@@ -67,38 +67,108 @@ export function useFocusOnMount<T extends HTMLElement>() {
 }
 
 /**
- * The one thing about a keyboard no browser can tell: whether Enter is tall, with
- * a key to its left, or one row wide with that key above it. Asked once, by picture.
+ * The left end of the bottom letter row. ISO boards squeeze an extra key between a
+ * short Shift and Z; ANSI boards give that room to Shift.
  */
-export function EnterQuestion({ onAnswer }: { onAnswer(wide: boolean): void }) {
+export function ShiftPicture({ iso, className = 'h-14' }: { iso: boolean; className?: string }) {
+  const k = { strokeWidth: 2 } as const;
+  const shiftW = iso ? 30 : 56;
+  const z = shiftW + 4 + (iso ? 26 : 0);
+  return (
+    // Starts left of zero so the picture clears the big 1 and 2 in the corner of each card.
+    <svg viewBox="-22 0 142 48" className={`mx-auto mb-1 block w-auto ${className}`} aria-hidden="true">
+      <rect x="2" y="2" width={shiftW} height="20" rx="4" {...k} className="fill-hi stroke-ink" />
+      <text x={2 + shiftW / 2} y="16" textAnchor="middle" fontSize="10" className="fill-ink">
+        Shift
+      </text>
+      {iso && <rect x={shiftW + 6} y="2" width="22" height="20" rx="4" {...k} className="fill-ask stroke-ink" />}
+      {['Z', 'X'].map((l, i) => (
+        <g key={l}>
+          <rect x={z + 2 + i * 26} y="2" width="22" height="20" rx="4" fill="none" {...k} className="stroke-ink" />
+          <text x={z + 13 + i * 26} y="16" textAnchor="middle" fontSize="10" className="fill-ink">
+            {l}
+          </text>
+        </g>
+      ))}
+      <rect x="2" y="26" width="26" height="20" rx="4" fill="none" {...k} className="stroke-ink" />
+      <text x="15" y="40" textAnchor="middle" fontSize="10" className="fill-ink">
+        Ctrl
+      </text>
+    </svg>
+  );
+}
+
+interface Option {
+  picture: React.ReactNode;
+  label: string;
+}
+
+/** One question, two pictures to pick from, and 1 or 2 on the keyboard as a shortcut. */
+function PictureQuestion({ step, look, options, onAnswer }: { step: string; look: string; options: [Option, Option]; onAnswer(second: boolean): void }) {
   useOneOrTwo(onAnswer);
   const heading = useFocusOnMount<HTMLHeadingElement>();
   return (
     <section aria-labelledby="enter-heading" className="flex flex-1 flex-col gap-6">
-      <span className="text-[15px] tracking-[0.18em] uppercase">Last clue</span>
+      <span className="text-[15px] tracking-[0.18em] uppercase">{step}</span>
       <div className="flex flex-col gap-2">
         <h2 id="enter-heading" ref={heading} tabIndex={-1} className="m-0 text-4xl outline-none leading-snug font-normal sm:text-5xl">
           Which one looks like yours?
         </h2>
-        <p className="m-0 font-ui text-base">Look at the right end of your keyboard, around the Enter key. Click one, or press 1 or 2.</p>
+        <p className="m-0 font-ui text-base">{look} Click one, or press 1 or 2.</p>
       </div>
       <div className="flex flex-wrap gap-6">
-        {[false, true].map((wide, i) => (
+        {options.map((o, i) => (
           <button
-            key={String(wide)}
+            key={o.label}
             type="button"
-            onClick={() => onAnswer(wide)}
+            onClick={() => onAnswer(i === 1)}
             aria-keyshortcuts={String(i + 1)}
             className="relative flex w-64 flex-col items-center gap-3 rounded-lg border-2 border-ink bg-legend p-6 hover:border-[3px] hover:border-mark hover:bg-hi"
           >
             <span aria-hidden="true" className="absolute top-2 left-4 font-hand text-4xl font-bold text-mark">
               {i + 1}
             </span>
-            <EnterPicture wide={wide} className="h-28" />
-            <span className="text-2xl">{wide ? 'Wide, one row' : 'Tall, two rows'}</span>
+            {o.picture}
+            <span className="text-2xl">{o.label}</span>
           </button>
         ))}
       </div>
     </section>
+  );
+}
+
+/**
+ * The one thing about a keyboard no browser can tell: whether Enter is tall, with
+ * a key to its left, or one row wide with that key above it. Asked once, by picture.
+ */
+export function EnterQuestion({ onAnswer }: { onAnswer(wide: boolean): void }) {
+  return (
+    <PictureQuestion
+      step="Nearly there"
+      look="Look at the right end of your keyboard, around the Enter key."
+      options={[
+        { picture: <EnterPicture wide={false} className="h-28" />, label: 'Tall, two rows' },
+        { picture: <EnterPicture wide className="h-28" />, label: 'Wide, one row' },
+      ]}
+      onAnswer={onAnswer}
+    />
+  );
+}
+
+/**
+ * Asked only after a wide Enter: most of those boards have no key between Shift and
+ * Z, and on Danish, German or French that key is where < and > live.
+ */
+export function ShiftQuestion({ onAnswer }: { onAnswer(hasKey: boolean): void }) {
+  return (
+    <PictureQuestion
+      step="Last clue"
+      look="Now the left end, next to Z."
+      options={[
+        { picture: <ShiftPicture iso className="h-20" />, label: 'A key before Z' },
+        { picture: <ShiftPicture iso={false} className="h-20" />, label: 'Long Shift, then Z' },
+      ]}
+      onAnswer={(second) => onAnswer(!second)}
+    />
   );
 }

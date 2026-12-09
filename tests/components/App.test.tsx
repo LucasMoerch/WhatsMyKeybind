@@ -132,4 +132,52 @@ describe('App', () => {
     await screen.findByRole('textbox', { name: 'Try it here:' });
     expect(search).toHaveFocus();
   });
+
+  describe('keyboards with no key between left Shift and Z', () => {
+    const danishWindows = (extra: object) =>
+      sessionStorage.setItem('wmk.keyboard.v1', JSON.stringify({ os: 'windows', layoutId: 'windows-da', shape: 'iso', how: 'map', ...extra }));
+
+    it('an assumed ISO board offers a way out when the answer needs that key', async () => {
+      danishWindows({ shapeAssumed: true, wideEnter: false });
+      vi.stubGlobal('fetch', vi.fn(fixtureFetch()));
+      const user = userEvent.setup();
+      render(<App />);
+      await user.type(await screen.findByRole('searchbox', { name: 'Find a symbol' }), '<');
+      await screen.findByRole('list', { name: 'How to type <' });
+      await user.click(screen.getByRole('button', { name: 'Mine has none' }));
+      // No key types it now, so the honest answer plus what works on Windows.
+      expect(await screen.findByText('< is on the key between left Shift and Z, and your keyboard has no key there. Other ways to get it:')).toBeVisible();
+      const ways = screen.getByRole('list', { name: 'Other ways to type <' });
+      expect(ways).toHaveTextContent('Hold Alt, type 60 on the number pad');
+      expect(ways).toHaveTextContent('PowerToys');
+      expect(document.querySelector('[data-code="IntlBackslash"]')).toBeNull();
+      expect(JSON.parse(sessionStorage.getItem('wmk.keyboard.v1') ?? '{}')).toMatchObject({ shape: 'ansi', shapeAssumed: false, how: 'map' });
+      // And back, for someone who tapped it by mistake.
+      await user.click(screen.getByRole('button', { name: 'Yes, there is' }));
+      expect(await screen.findByRole('list', { name: 'How to type <' })).toBeVisible();
+      expect(screen.queryByRole('button', { name: 'Mine has none' })).toBeNull();
+    });
+
+    it('does not ask once the person has said it is there', async () => {
+      danishWindows({ shapeAssumed: false, wideEnter: false });
+      vi.stubGlobal('fetch', vi.fn(fixtureFetch()));
+      const user = userEvent.setup();
+      render(<App />);
+      await user.type(await screen.findByRole('searchbox', { name: 'Find a symbol' }), '<');
+      await screen.findByRole('list', { name: 'How to type <' });
+      expect(screen.queryByRole('button', { name: 'Mine has none' })).toBeNull();
+    });
+
+    it('Danish Linux still has < on AltGr + Shift + Z without that key', async () => {
+      sessionStorage.setItem('wmk.keyboard.v1', JSON.stringify({ os: 'linux', layoutId: 'linux-dk', shape: 'ansi', how: 'you', shapeAssumed: false }));
+      vi.stubGlobal('fetch', vi.fn(fixtureFetch()));
+      const user = userEvent.setup();
+      render(<App />);
+      await user.type(await screen.findByRole('searchbox', { name: 'Find a symbol' }), '<');
+      await screen.findByRole('list', { name: 'How to type <' });
+      const s = steps('<');
+      expect(s).toHaveLength(3);
+      expect(s[2]).toMatch(/^3Press Z/);
+    });
+  });
 });

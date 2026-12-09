@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { inferLayoutId, inferOs, learnLayout, shapeFromCode, type LearnResult, type TypedKey } from '../domain/inference';
 import { COMPUTER, plainName, sameOn, shapeOf } from '../domain/plain';
+import { codeAt } from '../domain/geometry';
 import { resolve } from '../domain/resolver';
 import { mapKeys, stepsFor } from '../domain/steps';
 import { searchSymbols } from '../domain/symbols';
@@ -10,7 +11,7 @@ import { recall, remember, type Detected } from '../lib/remember';
 import { LanguageSelect } from './LanguageSelect';
 import { CopyButton } from './CopyButton';
 import { OtherWays } from './OtherWays';
-import { EnterQuestion } from './EnterPicture';
+import { EnterQuestion, ShiftQuestion } from './EnterPicture';
 import { SymbolButton, SymbolShelf } from './SymbolShelf';
 import { TreasureMap } from './TreasureMap';
 import { useAsync } from './useAsync';
@@ -238,6 +239,21 @@ export function App({ page }: { page?: PageSeed } = {}) {
     return out?.map((s) => (moves && s.code === 'Backslash' ? { ...s, hint: `${s.hint}. On some keyboards it sits between Backspace and Enter instead` } : s));
   }, [best, keys, current]);
   const marks = steps?.map((s, i) => ({ code: s.code, n: i + 1 })) ?? [];
+  // ANSI boards (long left Shift, common at work and on US-made laptops) have no key
+  // between Shift and Z. Nothing in the browser can tell us it is missing, so when an
+  // answer leans on that key we ask, right there, instead of sending someone to look
+  // for it. A Mac reports that key under another code (see codeAt), hence the lookup.
+  const leftOfZ = current ? codeAt('B00', current.os, current.shape) : undefined;
+  const usesIsoKey = !!steps?.some((s) => s.code === leftOfZ);
+  // What an ANSI board loses. On a Mac that is the ISO top-left key's symbols, since
+  // its own top-left key takes over the left-of-Z ones, so only the wording differs.
+  const lacksIsoKey = !!result?.unreachable.some((u) => u.code === 'IntlBackslash');
+  const setShape = (shape: 'iso' | 'ansi') => {
+    if (!current) return;
+    const next: Detected = { ...current, shape, shapeAssumed: false };
+    if (onPage) choose(next);
+    else setDetected(next);
+  };
 
   const choose = (d: Detected) => {
     setOnPage(false);
@@ -253,6 +269,9 @@ export function App({ page }: { page?: PageSeed } = {}) {
   const suggestion = learned?.status === 'contradicted' ? learned.candidates[0] : undefined;
   const detecting = !onPage && !handheld && (!detected || recheck);
   const askEnter = !onPage && !handheld && !!detected && detected.shape === 'iso' && detected.wideEnter === undefined;
+  // A one-row Enter is on nearly every ANSI board and a few ISO ones, so only then is
+  // the left end worth a look. A tall Enter always comes with the key left of Z.
+  const askShift = !onPage && !handheld && !!detected && detected.shape === 'iso' && detected.wideEnter === true && detected.shapeAssumed !== false;
   const where = current && index ? `${nameOf(current.layoutId)} keyboard on ${COMPUTER[current.os]}.` : '';
 
   const legend = current && (
@@ -307,7 +326,23 @@ export function App({ page }: { page?: PageSeed } = {}) {
           ))}
         </ol>
       ) : (
-        best?.kind === 'unicode' && current && <OtherWays char={symbol.c} os={current.os} name={symbol.n} />
+        best?.kind === 'unicode' && current && <OtherWays char={symbol.c} os={current.os} name={symbol.n} missingIsoKey={lacksIsoKey && current.os !== 'macos'} />
+      )}
+      {current && current.shape === 'iso' && current.shapeAssumed !== false && usesIsoKey && (
+        <p className={`${INTER} m-0 text-sm`}>
+          No key between left Shift and Z?{' '}
+          <button type="button" className="font-semibold underline" onClick={() => setShape('ansi')}>
+            Mine has none
+          </button>
+        </p>
+      )}
+      {current && current.shape === 'ansi' && lacksIsoKey && index && shapeOf(index, current.layoutId) === 'iso' && (
+        <p className={`${INTER} m-0 text-sm`}>
+          Is there a key between your left Shift and Z?{' '}
+          <button type="button" className="font-semibold underline" onClick={() => setShape('iso')}>
+            Yes, there is
+          </button>
+        </p>
       )}
       {symbol && <CopyButton char={symbol.c} />}
       {symbol && layout.status === 'ready' && (
@@ -442,7 +477,9 @@ export function App({ page }: { page?: PageSeed } = {}) {
           />
         </Suspense>
       ) : askEnter ? (
-        <EnterQuestion onAnswer={(wideEnter) => setDetected({ ...current, wideEnter })} />
+        <EnterQuestion onAnswer={(wideEnter) => setDetected({ ...current, wideEnter, ...(wideEnter ? {} : { shapeAssumed: false }) })} />
+      ) : askShift ? (
+        <ShiftQuestion onAnswer={(hasKey) => setDetected({ ...current, shape: hasKey ? 'iso' : 'ansi', shapeAssumed: false })} />
       ) : (
         <>
           <div className={`flex gap-8 ${side ? 'items-center' : 'flex-col'}`}>

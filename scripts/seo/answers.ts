@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { resolve } from '../../src/domain/resolver';
 import { LayoutSchema, LayoutsIndexSchema } from '../../src/domain/schemas';
+import { codeAt } from '../../src/domain/geometry';
 import { mapKeys, modName, stepsFor, type Step } from '../../src/domain/steps';
 import type { KeyStroke, KeyboardProfile, Layout, LayoutsIndex, OS, PhysicalShape } from '../../src/domain/types';
 
@@ -17,7 +18,10 @@ export interface Answer {
   steps: Step[];
   /** For kind "code": the fallback instructions. */
   deadKey: boolean;
-  /** No modifier, a single press: the key has the symbol printed on it. */
+  /** ANSI board: there is no key left of Z. */
+  ansi: boolean;
+  /** When the answer needs the key left of Z: what to do on a board without it. */
+  noIsoKey?: Answer;
 }
 
 export class Data {
@@ -50,8 +54,8 @@ function comboOf(s: KeyStroke): string {
   return [...s.modifiers.map((m) => (m.role === 'capsLock' ? 'Caps Lock on' : modName(m.code, m.label))), key].join(' + ');
 }
 
-export function answer(data: Data, layoutId: string, os: OS, char: string, name?: string): Answer {
-  const shape = data.shape(layoutId);
+export function answer(data: Data, layoutId: string, os: OS, char: string, name?: string, board?: PhysicalShape): Answer {
+  const shape = board ?? data.shape(layoutId);
   const layout = data.layout(layoutId);
   const profile: KeyboardProfile = {
     id: 'page',
@@ -70,11 +74,17 @@ export function answer(data: Data, layoutId: string, os: OS, char: string, name?
     ...s,
     hint: shape === 'iso' && s.code === 'Backslash' ? `${s.hint}. On some keyboards it sits between Backspace and Enter instead` : s.hint,
   }));
+  const ansi = shape === 'ansi';
+  // Plenty of people in Denmark or Germany type on a US-style board at work, with a
+  // long left Shift and no key before Z. The page should not stop at "press the key
+  // left of Z" for them, so it also says what works without that key.
+  const leftOfZ = codeAt('B00', os, shape);
+  const noIsoKey = shape === 'iso' && steps.some((s) => s.code === leftOfZ) ? answer(data, layoutId, os, char, name, 'ansi') : undefined;
   if (!best || best.kind === 'unicode') {
-    return { os, char, kind: 'code', combo: '', steps: [], deadKey: false };
+    return { os, char, kind: 'code', combo: '', steps: [], deadKey: false, ansi, noIsoKey };
   }
   if (best.kind === 'direct') {
-    return { os, char, kind: 'key', combo: comboOf(best.stroke), steps, deadKey: false };
+    return { os, char, kind: 'key', combo: comboOf(best.stroke), steps, deadKey: false, ansi, noIsoKey };
   }
-  return { os, char, kind: 'key', combo: `${comboOf(best.steps[0])}, then ${comboOf(best.steps[1])}`, steps, deadKey: true };
+  return { os, char, kind: 'key', combo: `${comboOf(best.steps[0])}, then ${comboOf(best.steps[1])}`, steps, deadKey: true, ansi, noIsoKey };
 }
