@@ -27,12 +27,16 @@
 :root {
   color-scheme: light;
   /* Used straight from CSS rather than through a class, so they live outside the theme. */
-  /* The margin around the chart, a shade darker than the chart itself. */
-  --color-margin: #d9c495;
-  /* The faint lines and the handled-paper shadow on the chart. */
+  /* The desk under the map, seen only where the edge has burnt away. */
+  --table: #6b4c2e;
+  /* The faint lines on the chart and the shadow under cards laid on it. */
   --grid: rgb(74 46 20 / 0.14);
-  --edge: rgb(120 80 30 / 0.22);
   --shadow: rgb(74 46 20 / 0.25);
+  /* The folds, and the burn round the edge: black right at the edge, brown further in. */
+  --fold-dark: rgb(90 55 20 / 0.13);
+  --fold-light: rgb(255 250 235 / 0.5);
+  --char: #2e1606;
+  --scorch: rgb(125 70 20 / 0.55);
 }
 
 /* The same map read by lamplight: dark leather paper, pale ink, and a lighter red so
@@ -49,10 +53,13 @@
   --color-faint: #beb095;
   --color-ask: #6b2f27;
   --color-cap: #6a5238;
-  --color-margin: #1d1610;
+  --table: #0d0906;
   --grid: rgb(239 223 191 / 0.07);
-  --edge: rgb(0 0 0 / 0.4);
   --shadow: rgb(0 0 0 / 0.45);
+  --fold-dark: rgb(0 0 0 / 0.32);
+  --fold-light: rgb(239 223 191 / 0.08);
+  --char: #000;
+  --scorch: rgb(0 0 0 / 0.6);
 }
 
 /* The corner button shows only the map it switches to. */
@@ -61,11 +68,78 @@
   display: none;
 }
 
+html {
+  background: var(--table);
+}
+
+/* The whole page is one map: paper and survey grid run edge to edge, folded in
+   quarters (a crease down the middle and one across about every screen), and the
+   edges burnt. The burn is three sets of strips from public/map-edge, drawn by
+   scripts/map-edges.ts: the body is cut to the ragged paper edge, and the two layers
+   on top add the black rim and the brown scorch. They sit over the page but never
+   catch a click. */
 body {
+  position: relative;
+  min-height: 100vh;
   margin: 0;
-  background: var(--color-margin);
   color: var(--color-ink);
   font-family: var(--font-fell);
+  background-color: var(--color-paper);
+  background-image:
+    linear-gradient(90deg, transparent calc(50% - 12px), var(--fold-dark) calc(50% - 1px), var(--fold-light) 50%, transparent calc(50% + 4px)),
+    repeating-linear-gradient(180deg, transparent 0 748px, var(--fold-dark) 759px, var(--fold-light) 759px, transparent 760px),
+    repeating-linear-gradient(0deg, transparent 0 79px, var(--grid) 79px 80px),
+    repeating-linear-gradient(90deg, transparent 0 79px, var(--grid) 79px 80px);
+  --edge-depth: 18px;
+  --edge-size:
+    calc(100% - 2 * var(--edge-depth)) calc(100% - 2 * var(--edge-depth)),
+    var(--edge-depth) 331px, var(--edge-depth) 347px, 353px var(--edge-depth), 359px var(--edge-depth);
+  mask-image:
+    linear-gradient(#000, #000),
+    url('/map-edge/paper-left.svg'), url('/map-edge/paper-right.svg'),
+    url('/map-edge/paper-top.svg'), url('/map-edge/paper-bottom.svg');
+  mask-size: var(--edge-size);
+  mask-position: center, left top, right top, left top, left bottom;
+  mask-repeat: no-repeat, repeat-y, repeat-y, repeat-x, repeat-x;
+}
+body::before,
+body::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+  --edge-size: var(--edge-depth) 331px, var(--edge-depth) 347px, 353px var(--edge-depth), 359px var(--edge-depth);
+  mask-size: var(--edge-size);
+  mask-position: left top, right top, left top, left bottom;
+  mask-repeat: repeat-y, repeat-y, repeat-x, repeat-x;
+}
+body::before {
+  --edge-depth: 80px;
+  background: var(--scorch);
+  mask-image:
+    url('/map-edge/scorch-left.svg'), url('/map-edge/scorch-right.svg'),
+    url('/map-edge/scorch-top.svg'), url('/map-edge/scorch-bottom.svg');
+}
+body::after {
+  --edge-depth: 40px;
+  background: var(--char);
+  mask-image:
+    url('/map-edge/char-left.svg'), url('/map-edge/char-right.svg'),
+    url('/map-edge/char-top.svg'), url('/map-edge/char-bottom.svg');
+}
+/* A phone has only 12px of margin before the text, so the burn is squeezed narrower
+   there and keeps off the words. */
+@media (max-width: 759px) {
+  body {
+    --edge-depth: 11px;
+  }
+  body::before {
+    --edge-depth: 30px;
+  }
+  body::after {
+    --edge-depth: 18px;
+  }
 }
 
 :focus-visible {
@@ -86,17 +160,13 @@ input[type='search']::-webkit-search-decoration {
   display: none;
 }
 
-/* The explorer's chart: a faint survey grid on the paper, darker towards the edges
-   like old paper that has been handled. Hidden overflow clips the compass lines. */
+/* The part of the map that holds the answer. It used to be a framed box; the paper
+   is the whole page now, so the frame is kept only as clear space so nothing moves.
+   Hidden overflow still clips the compass lines. */
 .chart {
   position: relative;
   overflow: hidden;
-  border: 3px double var(--color-ink);
-  background-color: var(--color-paper);
-  background-image:
-    radial-gradient(ellipse at center, transparent 55%, var(--edge) 100%),
-    repeating-linear-gradient(0deg, transparent 0 79px, var(--grid) 79px 80px),
-    repeating-linear-gradient(90deg, transparent 0 79px, var(--grid) 79px 80px);
+  border: 3px solid transparent;
 }
 
 /* A letter or digit in a sentence, drawn as the key it names. */
